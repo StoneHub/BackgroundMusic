@@ -35,6 +35,9 @@
 #include "CAHALAudioSystemObject.h"
 #include "CAPropertyAddress.h"
 
+// STL Includes
+#include <algorithm>
+
 
 #pragma clang diagnostic ignored "-Wunused-parameter"
 
@@ -216,12 +219,22 @@ AudioObjectID	CAHALAudioDevice::GetRelatedAudioDeviceByIndex(UInt32 inIndex) con
 
 UInt32	CAHALAudioDevice::GetNumberStreams(bool inIsInput) const
 {
-    Throw(new CAException(kAudio_UnimplementedError));
+    std::shared_ptr<MockAudioDevice> device = MockAudioObjects::GetAudioDevice(GetObjectID());
+    return static_cast<UInt32>(inIsInput ? device->mInputStreams.size() : device->mOutputStreams.size());
 }
 
 void	CAHALAudioDevice::GetStreams(bool inIsInput, UInt32& ioNumberStreams, AudioObjectID* outStreamList) const
 {
-    Throw(new CAException(kAudio_UnimplementedError));
+    std::shared_ptr<MockAudioDevice> device = MockAudioObjects::GetAudioDevice(GetObjectID());
+    const std::vector<AudioObjectID>& streams = inIsInput ? device->mInputStreams : device->mOutputStreams;
+    UInt32 numberStreams = std::min(ioNumberStreams, static_cast<UInt32>(streams.size()));
+
+    for(UInt32 streamIndex = 0; streamIndex < numberStreams; streamIndex++)
+    {
+        outStreamList[streamIndex] = streams[streamIndex];
+    }
+
+    ioNumberStreams = numberStreams;
 }
 
 AudioObjectID	CAHALAudioDevice::GetStreamByIndex(bool inIsInput, UInt32 inIndex) const
@@ -341,7 +354,6 @@ void	CAHALAudioDevice::GetIOProcStreamUsage(AudioDeviceIOProcID inIOProcID, bool
 
 void	CAHALAudioDevice::SetIOProcStreamUsage(AudioDeviceIOProcID inIOProcID, bool inIsInput, const bool* inStreamUsage)
 {
-    Throw(new CAException(kAudio_UnimplementedError));
 }
 
 Float32	CAHALAudioDevice::GetIOCycleUsage() const
@@ -688,4 +700,3 @@ UInt32	CAHALAudioDevice::GetClockSourceKindForID(UInt32 inID) const
 {
     Throw(new CAException(kAudio_UnimplementedError));
 }
-

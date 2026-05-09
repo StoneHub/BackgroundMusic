@@ -51,6 +51,7 @@ std::shared_ptr<MockAudioDevice> MockAudioObjects::CreateMockDevice(const std::s
 void MockAudioObjects::DestroyMocks()
 {
     sDevices.clear();
+    sDevicesByUID.clear();
 }
 
 // static
@@ -123,4 +124,3 @@ MockAudioObjects::GetAudioDeviceOrNull(AudioObjectID inAudioObjectID)
 
     return nullptr;
 }
-

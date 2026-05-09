@@ -41,6 +41,7 @@
 
 // Local Includes
 #include "BGMAudioDevice.h"
+#include "BGM_Types.h"
 #include "BGMPlayThroughRTLogger.h"
 
 // PublicUtility Includes
@@ -111,6 +112,8 @@ public:
      */
     void                SetDevices(const BGMAudioDevice* __nullable inInputDevice,
                                    const BGMAudioDevice* __nullable inOutputDevice);
+    /*! @throws CAException */
+    void                SetInputStreamObjectID(AudioObjectID inInputStreamObjectID);
     
     /*! @throws CAException */
     void                Start();
@@ -181,6 +184,7 @@ private:
     
     BGMAudioDevice      mInputDevice { kAudioObjectUnknown };
     BGMAudioDevice      mOutputDevice { kAudioObjectUnknown };
+    AudioObjectID       mInputStreamObjectID { kObjectID_Stream_Input };
 
     // mStateMutex is the general purpose mutex. mBufferInputMutex and mBufferOutputMutex are
     // just used to make sure mBuffer, the ring buffer, is allocated when the IOProcs access it. See
@@ -235,4 +239,3 @@ private:
 #pragma clang assume_nonnull end
 
 #endif /* BGMApp__BGMPlayThrough */
-

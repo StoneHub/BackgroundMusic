@@ -37,6 +37,16 @@ MockAudioDevice::MockAudioDevice(const std::string& inUID)
     mIOBufferSize(512),
     MockAudioObject(static_cast<AudioObjectID>(std::hash<std::string>{}(inUID)))
 {
+    if(mUID == kBGMDeviceUID)
+    {
+        mInputStreams.push_back(kObjectID_Stream_Input);
+        mInputStreams.push_back(kObjectID_Stream_Input_AlternateRoute);
+    }
+    else
+    {
+        mInputStreams.push_back(static_cast<AudioObjectID>(GetObjectID() + 1));
+    }
+    mOutputStreams.push_back(static_cast<AudioObjectID>(GetObjectID() + 2));
 }
 
 CACFString MockAudioDevice::GetPlayerBundleID() const
@@ -58,4 +68,3 @@ void MockAudioDevice::SetPlayerBundleID(const CACFString& inPlayerBundleID)
 
     mPlayerBundleID = inPlayerBundleID;
 }
-

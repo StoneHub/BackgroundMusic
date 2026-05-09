@@ -88,6 +88,10 @@ static const int kBGMErrorCode_ReturningEarly       = 2;
 - (NSError* __nullable) setOutputDeviceWithID:(AudioObjectID)deviceID
                               revertOnFailure:(BOOL)revertOnFailure;
 
+- (NSError* __nullable) setOutputDeviceWithID:(AudioObjectID)deviceID
+                                      forRoute:(UInt32)routeID
+                               revertOnFailure:(BOOL)revertOnFailure;
+
 // As above, but also sets the new output device's data source. See kAudioDevicePropertyDataSource in
 // AudioHardware.h.
 - (NSError* __nullable) setOutputDeviceWithID:(AudioObjectID)deviceID
@@ -108,4 +112,3 @@ static const int kBGMErrorCode_ReturningEarly       = 2;
 @end
 
 #pragma clang assume_nonnull end
-

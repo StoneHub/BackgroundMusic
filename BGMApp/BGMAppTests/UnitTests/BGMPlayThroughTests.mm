@@ -22,6 +22,7 @@
 
 // Unit Include
 #import "BGMPlayThrough.h"
+#import "BGMRoutePlayThroughManager.h"
 
 // Local Includes
 #import "MockAudioDevice.h"
@@ -58,6 +59,7 @@
 
     // Set up the mocks.
     mockInputDevice = MockAudioObjects::CreateMockDevice(kBGMDeviceUID);
+    MockAudioObjects::CreateMockDevice(kBGMDeviceUID_UISounds);
     mockOutputDevice = MockAudioObjects::CreateMockDevice("Mock Output Device");
 
     inputDevice = BGMAudioDevice(mockInputDevice->GetObjectID());
@@ -102,5 +104,32 @@
     XCTAssert(mockInputDevice->mPropertiesWithListeners.empty());
 }
 
-@end
+- (void) testRoutePlayThroughManagerKeepsRouteOutputDevicesSeparate {
+    std::shared_ptr<MockAudioDevice> mockOutputDeviceB =
+            MockAudioObjects::CreateMockDevice("Mock Output Device B");
+    std::shared_ptr<MockAudioDevice> mockOutputDeviceC =
+            MockAudioObjects::CreateMockDevice("Mock Output Device C");
 
+    BGMBackgroundMusicDevice bgmDevice;
+    BGMRoutePlayThroughManager* manager = [BGMRoutePlayThroughManager new];
+    [manager setBGMDevice:&bgmDevice];
+
+    NSError* error = [manager setOutputDevice:mockOutputDevice->GetObjectID()
+                                     forRoute:kBGMOutputRoute_Default];
+    XCTAssertNil(error);
+
+    error = [manager setOutputDevice:mockOutputDeviceB->GetObjectID()
+                             forRoute:kBGMOutputRoute_Alternate];
+    XCTAssertNil(error);
+
+    error = [manager setOutputDevice:mockOutputDeviceC->GetObjectID()
+                             forRoute:kBGMOutputRoute_Alternate];
+    XCTAssertNil(error);
+
+    XCTAssertEqual(mockOutputDevice->GetObjectID(),
+                   [manager outputDeviceIDForRoute:kBGMOutputRoute_Default]);
+    XCTAssertEqual(mockOutputDeviceC->GetObjectID(),
+                   [manager outputDeviceIDForRoute:kBGMOutputRoute_Alternate]);
+}
+
+@end

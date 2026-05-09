@@ -28,6 +28,7 @@
 
 // STL Includes
 #include <string>
+#include <vector>
 
 
 /*!
@@ -63,6 +64,8 @@ public:
     const std::string mUID;
     Float64 mNominalSampleRate;
     UInt32 mIOBufferSize;
+    std::vector<AudioObjectID> mInputStreams;
+    std::vector<AudioObjectID> mOutputStreams;
 
 private:
     CACFString mPlayerBundleID { "" };
@@ -70,4 +73,3 @@ private:
 };
 
 #endif /* BGMAppUnitTests__MockAudioDevice */
-

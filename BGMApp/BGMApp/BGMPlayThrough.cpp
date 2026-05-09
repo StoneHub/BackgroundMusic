@@ -33,6 +33,7 @@
 
 // STL Includes
 #include <algorithm>  // For std::max
+#include <vector>
 
 // System Includes
 #include <mach/mach_init.h>
@@ -289,6 +290,21 @@ void    BGMPlayThrough::CreateIOProcIDs()
         try
         {
             mInputDeviceIOProcID = mInputDevice.CreateIOProcID(&BGMPlayThrough::InputDeviceIOProc, this);
+
+            UInt32 numberInputStreams = mInputDevice.GetNumberStreams(true);
+            if(numberInputStreams > 0)
+            {
+                std::vector<AudioObjectID> inputStreams(numberInputStreams);
+                mInputDevice.GetStreams(true, numberInputStreams, inputStreams.data());
+
+                std::unique_ptr<bool[]> streamUsage(new bool[numberInputStreams]);
+                for(UInt32 streamIndex = 0; streamIndex < numberInputStreams; streamIndex++)
+                {
+                    streamUsage[streamIndex] = inputStreams[streamIndex] == mInputStreamObjectID;
+                }
+
+                mInputDevice.SetIOProcStreamUsage(mInputDeviceIOProcID, true, streamUsage.get());
+            }
         }
         catch(CAException e)
         {
@@ -428,6 +444,32 @@ void    BGMPlayThrough::SetDevices(const BGMAudioDevice* __nullable inInputDevic
     if(wasPlayingThrough)
     {
         Start();
+    }
+}
+
+void    BGMPlayThrough::SetInputStreamObjectID(AudioObjectID inInputStreamObjectID)
+{
+    CAMutex::Locker stateLocker(mStateMutex);
+
+    if(mInputStreamObjectID != inInputStreamObjectID)
+    {
+        bool wasPlayingThrough = mPlayingThrough;
+        bool wasActive = mActive;
+        BGMAssert(wasActive || !wasPlayingThrough,
+                  "BGMPlayThrough::SetInputStreamObjectID: wasPlayingThrough && !wasActive");
+
+        Deactivate();
+
+        mInputStreamObjectID = inInputStreamObjectID;
+
+        if(wasActive)
+        {
+            Activate();
+            if(wasPlayingThrough)
+            {
+                Start();
+            }
+        }
     }
 }
 
@@ -606,8 +648,10 @@ OSStatus    BGMPlayThrough::WaitForOutputDeviceToStart() noexcept
 
         DebugMsg("BGMPlayThrough::WaitForOutputDeviceToStart: Started %f ms after notification, %f "
                  "ms after entering WaitForOutputDeviceToStart.",
-                 static_cast<Float64>(startedBy - mToldOutputDeviceToStartAt) * base / NSEC_PER_MSEC,
-                 static_cast<Float64>(startedBy - startedAt) * base / NSEC_PER_MSEC);
+                 static_cast<Float64>(startedBy - mToldOutputDeviceToStartAt) *
+                         static_cast<Float64>(base) / NSEC_PER_MSEC,
+                 static_cast<Float64>(startedBy - startedAt) *
+                         static_cast<Float64>(base) / NSEC_PER_MSEC);
     }
 
     // Figure out which error code to return.
@@ -1121,7 +1165,8 @@ OSStatus    BGMPlayThrough::OutputDeviceIOProc(AudioObjectID           inDevice,
                                                 refCon->mInToOutSampleOffset);
 
             // Recalculate the in-to-out offset and read head.
-            refCon->mInToOutSampleOffset = inOutputTime->mSampleTime - lastInputSampleTime;
+            refCon->mInToOutSampleOffset =
+                    inOutputTime->mSampleTime - static_cast<Float64>(lastInputSampleTime);
             readHeadSampleTime = static_cast<CARingBuffer::SampleTime>(
                     inOutputTime->mSampleTime - refCon->mInToOutSampleOffset);
         }
@@ -1247,4 +1292,3 @@ bool    BGMPlayThrough::UpdateIOProcState(const char* inCallerName,
 
     return didChangeState;
 }
-

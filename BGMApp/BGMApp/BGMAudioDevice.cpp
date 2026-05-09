@@ -155,7 +155,7 @@ void    BGMAudioDevice::CopyVolumeFrom(const BGMAudioDevice inDevice,
 
         if(numChannels > 0)  // Avoid divide by zero.
         {
-            volume /= numChannels;
+            volume /= static_cast<Float32>(numChannels);
         }
     }
 
@@ -388,4 +388,3 @@ OSStatus    BGMAudioDevice::AHSSetPropertyData(AudioObjectID inObjectID,
     return AudioHardwareServiceSetPropertyData(inObjectID, inAddress, 0, NULL, inDataSize, inData);
 #pragma clang diagnostic pop
 }
-

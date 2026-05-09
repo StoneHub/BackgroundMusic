@@ -31,6 +31,7 @@
 #import "BGMOutputDeviceMenuSection.h"
 #import "BGMOutputVolumeMenuItem.h"
 #import "BGMPlayThrough.h"
+#import "BGMRoutePlayThroughManager.h"
 #import "BGMXPCProtocols.h"
 
 // PublicUtility Includes
@@ -54,7 +55,7 @@
     BGMAudioDevice outputDevice;
     
     BGMDeviceControlSync deviceControlSync;
-    BGMPlayThrough playThrough;
+    BGMRoutePlayThroughManager* routePlayThroughManager;
     BGMPlayThrough playThrough_UISounds;
 
     // A connection to BGMXPCHelper so we can send it the ID of the output device.
@@ -78,6 +79,8 @@
 
         try {
             bgmDevice = new BGMBackgroundMusicDevice;
+            routePlayThroughManager = [BGMRoutePlayThroughManager new];
+            [routePlayThroughManager setBGMDevice:bgmDevice];
         } catch (const CAException& e) {
             LogError("BGMAudioDeviceManager::init: BGMDevice not found. (%d)", e.GetError());
             self = nil;
@@ -203,6 +206,33 @@
 
 - (NSError* __nullable) setOutputDeviceWithID:(AudioObjectID)deviceID
                               revertOnFailure:(BOOL)revertOnFailure {
+    return [self setOutputDeviceWithID:deviceID
+                              forRoute:kBGMOutputRoute_Default
+                       revertOnFailure:revertOnFailure];
+}
+
+- (NSError* __nullable) setOutputDeviceWithID:(AudioObjectID)deviceID
+                                      forRoute:(UInt32)routeID
+                               revertOnFailure:(BOOL)revertOnFailure {
+    if (routeID != kBGMOutputRoute_Default) {
+        NSError* __nullable error = [routePlayThroughManager setOutputDevice:deviceID
+                                                                    forRoute:routeID];
+        if (error && revertOnFailure) {
+            AudioObjectID currentRouteDevice = [routePlayThroughManager outputDeviceIDForRoute:routeID];
+            if (currentRouteDevice != kAudioObjectUnknown) {
+                NSError* __nullable revertError = [routePlayThroughManager setOutputDevice:currentRouteDevice
+                                                                                  forRoute:routeID];
+                if (revertError) {
+                    return [NSError errorWithDomain:@kBGMAppBundleID
+                                               code:error.code
+                                           userInfo:@{ @"revertError": (NSError*)revertError }];
+                }
+            }
+        }
+
+        return error;
+    }
+
     return [self setOutputDeviceWithIDImpl:deviceID
                               dataSourceID:nil
                            revertOnFailure:revertOnFailure];
@@ -274,10 +304,10 @@
         // We successfully changed to the new device. Start playthrough on it, since audio might be
         // playing. (If we only changed the data source, playthrough will already be running if it
         // needs to be.)
-        playThrough.Start();
+        [routePlayThroughManager startRoute:kBGMOutputRoute_Default];
         playThrough_UISounds.Start();
         // But stop playthrough if audio isn't playing, since it uses CPU.
-        playThrough.StopIfIdle();
+        [routePlayThroughManager stopRouteIfIdle:kBGMOutputRoute_Default];
         playThrough_UISounds.StopIfIdle();
     }
 
@@ -293,7 +323,7 @@
 - (void) setOutputDeviceForPlaythroughAndControlSync:(const BGMAudioDevice&)newOutputDevice {
     // Deactivate playthrough rather than stopping it so it can't be started by HAL notifications
     // while we're updating deviceControlSync.
-    playThrough.Deactivate();
+    [routePlayThroughManager deactivateRoute:kBGMOutputRoute_Default];
     playThrough_UISounds.Deactivate();
 
     deviceControlSync.SetDevices(*bgmDevice, newOutputDevice);
@@ -301,8 +331,12 @@
 
     // Stream audio from BGMDevice to the new output device. This blocks while the old device stops
     // IO.
-    playThrough.SetDevices(bgmDevice, &newOutputDevice);
-    playThrough.Activate();
+    NSError* __nullable playThroughError =
+            [routePlayThroughManager setOutputDevice:newOutputDevice.GetObjectID()
+                                            forRoute:kBGMOutputRoute_Default];
+    if (playThroughError) {
+        throw CAException(static_cast<OSStatus>(playThroughError.code));
+    }
 
     // TODO: Support setting different devices as the default output device and the default system
     //       output device the way OS X does?
@@ -386,8 +420,6 @@
 
         // Always start playthrough asynchronously. Temp workaround for deadlock on Big Sur.
         if (!isBigSur && gotLock) {
-            BGMPlayThrough& pt = (forUISoundsDevice ? playThrough_UISounds : playThrough);
-
             // Playthrough might not have been notified that BGMDevice is starting yet, so make sure
             // playthrough is starting. This way we won't drop any frames while waiting for the HAL to send
             // that notification. We can't be completely sure this is safe from deadlocking, though, since
@@ -397,10 +429,16 @@
             //       cause deadlocks.
             BGMLogAndSwallowExceptionsMsg("BGMAudioDeviceManager::startPlayThroughSync",
                                           "Starting playthrough", [&] {
-                pt.Start();
+                if (forUISoundsDevice) {
+                    playThrough_UISounds.Start();
+                } else {
+                    [routePlayThroughManager startRoute:kBGMOutputRoute_Default];
+                }
             });
 
-            err = pt.WaitForOutputDeviceToStart();
+            err = forUISoundsDevice
+                    ? playThrough_UISounds.WaitForOutputDeviceToStart()
+                    : [routePlayThroughManager waitForRouteToStart:kBGMOutputRoute_Default];
             BGMAssert(err != BGMPlayThrough::kDeviceNotStarting, "Playthrough didn't start");
         } else {
             LogWarning("BGMAudioDeviceManager::startPlayThroughSync: Didn't get state lock. Returning "
@@ -411,15 +449,21 @@
                 @try {
                     [stateLock lock];
 
-                    BGMPlayThrough& pt = (forUISoundsDevice ? playThrough_UISounds : playThrough);
-                    
                     BGMLogAndSwallowExceptionsMsg("BGMAudioDeviceManager::startPlayThroughSync",
                                                   "Starting playthrough (dispatched)", [&] {
-                        pt.Start();
+                        if (forUISoundsDevice) {
+                            playThrough_UISounds.Start();
+                        } else {
+                            [routePlayThroughManager startRoute:kBGMOutputRoute_Default];
+                        }
                     });
 
                     BGMLogAndSwallowExceptions("BGMAudioDeviceManager::startPlayThroughSync", [&] {
-                        pt.StopIfIdle();
+                        if (forUISoundsDevice) {
+                            playThrough_UISounds.StopIfIdle();
+                        } else {
+                            [routePlayThroughManager stopRouteIfIdle:kBGMOutputRoute_Default];
+                        }
                     });
                 } @finally {
                     [stateLock unlock];
@@ -463,5 +507,3 @@
 @end
 
 #pragma clang assume_nonnull end
-
-

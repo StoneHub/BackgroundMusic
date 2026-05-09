@@ -471,8 +471,8 @@ void    BGM_NullDevice::GetZeroTimeStamp(Float64& outSampleTime,
         (static_cast<Float64>(mNumberTimeStamps) * theHostTicksPerPeriod);
 
     // Set the return values.
-    outSampleTime = mNumberTimeStamps * kZeroTimeStampPeriod;
-    outHostTime = static_cast<UInt64>(mAnchorHostTime + theHostTicksSinceAnchor);
+    outSampleTime = static_cast<Float64>(mNumberTimeStamps) * static_cast<Float64>(kZeroTimeStampPeriod);
+    outHostTime = static_cast<UInt64>(static_cast<Float64>(mAnchorHostTime) + theHostTicksSinceAnchor);
     outSeed = 1;
 }
 
@@ -509,4 +509,3 @@ void    BGM_NullDevice::DoIOOperation(AudioObjectID inStreamObjectID,
 }
 
 #pragma clang assume_nonnull end
-

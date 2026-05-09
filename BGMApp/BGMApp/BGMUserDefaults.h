@@ -65,7 +65,12 @@
 @property NSUInteger pauseDelayMS;
 @property NSUInteger maxUnpauseDelayMS;
 
+- (NSDictionary<NSString*, NSDictionary*>*) appOutputRoutes;
+- (void) setOutputRoute:(UInt32)routeID
+        outputDeviceUID:(NSString*)deviceUID
+            forBundleID:(NSString*)bundleID;
+- (void) removeOutputRouteForBundleID:(NSString*)bundleID;
+
 @end
 
 #pragma clang assume_nonnull end
-

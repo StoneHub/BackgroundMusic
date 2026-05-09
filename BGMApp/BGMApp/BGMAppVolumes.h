@@ -92,6 +92,8 @@
 
 @end
 
-#pragma clang assume_nonnull end
+@interface BGMAVM_OutputRoutePopup : NSPopUpButton <BGMAppVolumeMenuItemSubview>
+@end
 
+#pragma clang assume_nonnull end
 

@@ -36,6 +36,9 @@ static NSString* const kDefaultKeyPreferredDeviceUIDs   = @"PreferredDeviceUIDs"
 static NSString* const kDefaultKeyStatusBarIcon         = @"StatusBarIcon";
 static NSString* const kDefaultKeyPauseDelayMS          = @"PauseDelayMS";
 static NSString* const kDefaultKeyMaxUnpauseDelayMS     = @"MaxUnpauseDelayMS";
+static NSString* const kDefaultKeyAppOutputRoutes       = @"AppOutputRoutes";
+static NSString* const kAppOutputRoutesKeyRouteID       = @"routeID";
+static NSString* const kAppOutputRoutesKeyDeviceUID     = @"outputDeviceUID";
 
 // Labels for Keychain Data
 static NSString* const kKeychainLabelGPMDPAuthCode =
@@ -130,6 +133,30 @@ static NSString* const kKeychainLabelGPMDPAuthCode =
 
 - (void) setPreferredDeviceUIDs:(NSArray<NSString*>*)devices {
     [self set:kDefaultKeyPreferredDeviceUIDs to:devices];
+}
+
+#pragma mark App Output Routes
+
+- (NSDictionary<NSString*, NSDictionary*>*) appOutputRoutes {
+    NSDictionary<NSString*, NSDictionary*>* __nullable routes = [self get:kDefaultKeyAppOutputRoutes];
+    return routes ? BGMNN(routes) : @{};
+}
+
+- (void) setOutputRoute:(UInt32)routeID
+        outputDeviceUID:(NSString*)deviceUID
+            forBundleID:(NSString*)bundleID {
+    NSMutableDictionary<NSString*, NSDictionary*>* routes = [self.appOutputRoutes mutableCopy];
+    routes[bundleID] = @{
+        kAppOutputRoutesKeyRouteID: @(routeID),
+        kAppOutputRoutesKeyDeviceUID: deviceUID
+    };
+    [self set:kDefaultKeyAppOutputRoutes to:routes];
+}
+
+- (void) removeOutputRouteForBundleID:(NSString*)bundleID {
+    NSMutableDictionary<NSString*, NSDictionary*>* routes = [self.appOutputRoutes mutableCopy];
+    [routes removeObjectForKey:bundleID];
+    [self set:kDefaultKeyAppOutputRoutes to:routes];
 }
 
 - (BGMStatusBarIcon) statusBarIcon {
@@ -289,4 +316,3 @@ static NSString* const kKeychainLabelGPMDPAuthCode =
 @end
 
 #pragma clang assume_nonnull end
-

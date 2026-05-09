@@ -23,6 +23,7 @@
 
 // Local Includes
 #import "BGMAudioDeviceManager.h"
+#import "BGMUserDefaults.h"
 
 // System Includes
 #import <Cocoa/Cocoa.h>
@@ -40,6 +41,10 @@ typedef struct BGMAppVolumeAndPan {
 - (id) initWithMenu:(NSMenu*)menu
       appVolumeView:(NSView*)view
        audioDevices:(BGMAudioDeviceManager*)audioDevices;
+- (id) initWithMenu:(NSMenu*)menu
+      appVolumeView:(NSView*)view
+       audioDevices:(BGMAudioDeviceManager*)audioDevices
+       userDefaults:(BGMUserDefaults*)userDefaults;
 
 // See BGMBackgroundMusicDevice::SetAppVolume.
 - (void)  setVolume:(SInt32)volume
@@ -54,7 +59,12 @@ forAppWithProcessID:(pid_t)processID
 - (BGMAppVolumeAndPan) getVolumeAndPanForApp:(NSRunningApplication *)app;
 - (void) setVolumeAndPan:(BGMAppVolumeAndPan)volumeAndPan forApp:(NSRunningApplication*)app;
 
+- (NSArray<NSDictionary<NSString*, id>*>*) availableOutputDevices;
+- (void) setOutputDeviceID:(AudioObjectID)outputDeviceID
+                       UID:(NSString* __nullable)outputDeviceUID
+        forAppWithProcessID:(pid_t)processID
+                   bundleID:(NSString* __nullable)bundleID;
+
 @end
 
 #pragma clang assume_nonnull end
-

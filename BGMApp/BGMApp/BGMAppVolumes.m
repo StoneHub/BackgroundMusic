@@ -104,6 +104,16 @@ static NSString* const kMoreAppsMenuTitle          = @"More Apps";
     // Store the NSRunningApplication object with the menu item so when the app closes we can find the item to remove it
     appVolItem.representedObject = app;
 
+    BGMAVM_OutputRoutePopup* outputRoutePopup =
+            [[BGMAVM_OutputRoutePopup alloc] initWithFrame:NSMakeRect(134, -42, 188, 26)
+                                                 pullsDown:NO];
+    [outputRoutePopup setUpWithApp:app
+                            context:self
+                         controller:controller
+                           menuItem:appVolItem];
+    outputRoutePopup.hidden = YES;
+    [appVolItem.view addSubview:outputRoutePopup];
+
     // Set the slider to the volume for this app if we got one from the driver
     [self setVolumeOfMenuItem:appVolItem relativeVolume:volume panPosition:pan];
 
@@ -654,3 +664,69 @@ static NSString* const kMoreAppsMenuTitle          = @"More Apps";
 
 @end
 
+@implementation BGMAVM_OutputRoutePopup {
+    pid_t appProcessID;
+    NSString* __nullable appBundleID;
+    BGMAppVolumesController* controller;
+}
+
+- (void) setUpWithApp:(NSRunningApplication*)app
+              context:(BGMAppVolumes*)ctx
+           controller:(BGMAppVolumesController*)ctrl
+             menuItem:(NSMenuItem*)menuItem {
+#pragma unused (ctx, menuItem)
+
+    controller = ctrl;
+    appProcessID = app.processIdentifier;
+    appBundleID = app.bundleIdentifier;
+
+    [self removeAllItems];
+    [self addItemWithTitle:@"Default Output"];
+    self.lastItem.tag = kAudioObjectUnknown;
+
+    for (NSDictionary<NSString*, id>* device in [controller availableOutputDevices]) {
+        NSString* name = device[@"name"];
+        if (![name isKindOfClass:NSString.class]) {
+            continue;
+        }
+
+        [self addItemWithTitle:name];
+        self.lastItem.representedObject = device;
+    }
+
+    self.target = self;
+    self.action = @selector(outputRouteChanged:);
+
+    if ([self respondsToSelector:@selector(setAccessibilityTitle:)]) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wpartial-availability"
+        self.accessibilityTitle = [NSString stringWithFormat:@"Output for %@", [app localizedName]];
+#pragma clang diagnostic pop
+    }
+}
+
+- (void) outputRouteChanged:(id)sender {
+#pragma unused(sender)
+
+    NSMenuItem* selectedItem = self.selectedItem;
+    NSDictionary<NSString*, id>* __nullable device = selectedItem.representedObject;
+    AudioObjectID outputDeviceID = kAudioObjectUnknown;
+    NSString* __nullable outputDeviceUID = nil;
+
+    if ([device isKindOfClass:NSDictionary.class]) {
+        NSNumber* deviceIDNumber = device[@"deviceID"];
+        NSString* deviceUID = device[@"uid"];
+        if ([deviceIDNumber isKindOfClass:NSNumber.class] &&
+            [deviceUID isKindOfClass:NSString.class]) {
+            outputDeviceID = (AudioObjectID)deviceIDNumber.unsignedIntValue;
+            outputDeviceUID = deviceUID;
+        }
+    }
+
+    [controller setOutputDeviceID:outputDeviceID
+                              UID:outputDeviceUID
+               forAppWithProcessID:appProcessID
+                          bundleID:appBundleID];
+}
+
+@end

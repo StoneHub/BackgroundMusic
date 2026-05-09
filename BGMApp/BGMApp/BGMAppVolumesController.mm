@@ -31,9 +31,11 @@
 #import "BGMAppVolumes.h"
 
 // PublicUtility Includes
+#import "CAAutoDisposer.h"
 #import "CACFArray.h"
 #import "CACFDictionary.h"
 #import "CACFString.h"
+#import "CAHALAudioSystemObject.h"
 
 // System Includes
 #include <libproc.h>
@@ -45,6 +47,7 @@
     // The App Volumes UI.
     BGMAppVolumes* appVolumes;
     BGMAudioDeviceManager* audioDevices;
+    BGMUserDefaults* userDefaults;
 }
 
 #pragma mark Initialisation
@@ -52,8 +55,19 @@
 - (id) initWithMenu:(NSMenu*)menu
       appVolumeView:(NSView*)view
        audioDevices:(BGMAudioDeviceManager*)devices {
+    return [self initWithMenu:menu
+                appVolumeView:view
+                 audioDevices:devices
+                 userDefaults:[[BGMUserDefaults alloc] initWithDefaults:[NSUserDefaults standardUserDefaults]]];
+}
+
+- (id) initWithMenu:(NSMenu*)menu
+      appVolumeView:(NSView*)view
+       audioDevices:(BGMAudioDeviceManager*)devices
+       userDefaults:(BGMUserDefaults*)defaults {
     if ((self = [super init])) {
         audioDevices = devices;
+        userDefaults = defaults;
         appVolumes = [[BGMAppVolumes alloc] initWithController:self
                                                        bgmMenu:menu
                                                  appVolumeView:view];
@@ -214,6 +228,84 @@ forAppWithProcessID:(pid_t)processID
                                              (__bridge_retained CFStringRef)bundleID);
 }
 
+- (NSArray<NSDictionary<NSString*, id>*>*) availableOutputDevices {
+    NSMutableArray<NSDictionary<NSString*, id>*>* outputDevices = [NSMutableArray array];
+
+    BGM_Utils::LogAndSwallowExceptions(BGMDbgArgs, [&] {
+        CAHALAudioSystemObject audioSystem;
+        UInt32 numberDevices = audioSystem.GetNumberAudioDevices();
+        CAAutoArrayDelete<AudioObjectID> devices(numberDevices);
+        audioSystem.GetAudioDevices(numberDevices, devices);
+
+        for (UInt32 i = 0; i < numberDevices; i++) {
+            BGMAudioDevice device(devices[i]);
+            if (!device.CanBeOutputDeviceInBGMApp()) {
+                continue;
+            }
+
+            NSString* __nullable name = (__bridge_transfer NSString* __nullable)device.CopyName();
+            NSString* __nullable uid = (__bridge_transfer NSString* __nullable)device.CopyDeviceUID();
+            if (name && uid) {
+                [outputDevices addObject:@{
+                    @"name": BGMNN(name),
+                    @"uid": BGMNN(uid),
+                    @"deviceID": @(device.GetObjectID())
+                }];
+            }
+        }
+    });
+
+    return outputDevices;
+}
+
+- (void) setOutputDeviceID:(AudioObjectID)outputDeviceID
+                       UID:(NSString* __nullable)outputDeviceUID
+        forAppWithProcessID:(pid_t)processID
+                   bundleID:(NSString* __nullable)bundleID {
+    if (!bundleID) {
+        return;
+    }
+
+    UInt32 routeID = outputDeviceID == kAudioObjectUnknown
+            ? kBGMOutputRoute_Default
+            : kBGMOutputRoute_Alternate;
+
+    if (routeID == kBGMOutputRoute_Alternate) {
+        if (!outputDeviceUID) {
+            return;
+        }
+
+        NSError* __nullable error = [audioDevices setOutputDeviceWithID:outputDeviceID
+                                                               forRoute:routeID
+                                                        revertOnFailure:YES];
+        if (error) {
+            NSLog(@"BGMAppVolumesController::setOutputDeviceID: Failed to set route output: %@",
+                  error);
+            return;
+        }
+
+        [userDefaults setOutputRoute:routeID
+                      outputDeviceUID:BGMNN(outputDeviceUID)
+                          forBundleID:BGMNN(bundleID)];
+    } else {
+        [userDefaults removeOutputRouteForBundleID:BGMNN(bundleID)];
+    }
+
+    NSDictionary* route = @{
+        @kBGMAppOutputRoutesKey_ProcessID: @(processID),
+        @kBGMAppOutputRoutesKey_BundleID: BGMNN(bundleID),
+        @kBGMAppOutputRoutesKey_RouteID: @(routeID)
+    };
+    NSArray* routes = @[ route ];
+    CFArrayRef cfRoutes = (__bridge CFArrayRef)routes;
+    UInt32 dataSize = sizeof(CFArrayRef);
+    audioDevices.bgmDevice.SetPropertyData(kBGMAppOutputRoutesAddress,
+                                           0,
+                                           nullptr,
+                                           dataSize,
+                                           &cfRoutes);
+}
+
 #pragma mark KVO
 
 - (void) observeValueForKeyPath:(NSString* __nullable)keyPath
@@ -256,4 +348,3 @@ forAppWithProcessID:(pid_t)processID
 @end
 
 #pragma clang assume_nonnull end
-

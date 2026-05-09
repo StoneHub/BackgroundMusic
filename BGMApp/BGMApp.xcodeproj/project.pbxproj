@@ -28,6 +28,7 @@
 		1A6610016610000000000001 /* BGMRoutePlayThroughManager.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1A6610006610000000000001 /* BGMRoutePlayThroughManager.mm */; settings = {COMPILER_FLAGS = "-frandom-seed=BGMApp-BGMRoutePlayThroughManager.mm"; }; };
 		1A6610026610000000000001 /* BGMRoutePlayThroughManager.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1A6610006610000000000001 /* BGMRoutePlayThroughManager.mm */; };
 		1A6610036610000000000001 /* BGMRoutePlayThroughManager.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1A6610006610000000000001 /* BGMRoutePlayThroughManager.mm */; };
+		1A6610046610000000000001 /* BGMAppVolumesTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1A6610046610000000000000 /* BGMAppVolumesTests.mm */; };
 		1C0BD0A51BF1A8E6004F4CF5 /* BGMAutoPauseMusicPrefs.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1C0BD0A41BF1A8E6004F4CF5 /* BGMAutoPauseMusicPrefs.mm */; settings = {COMPILER_FLAGS = "-frandom-seed=BGMApp-BGMAutoPauseMusicPrefs.mm"; }; };
 		1C0BD0A81BF1B029004F4CF5 /* BGMPreferencesMenu.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1C0BD0A71BF1B029004F4CF5 /* BGMPreferencesMenu.mm */; settings = {COMPILER_FLAGS = "-frandom-seed=BGMApp-BGMPreferencesMenu.mm"; }; };
 		1C1465B81BCC3A73003AEFE6 /* BGMAutoPauseMusic.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1C1465B71BCC3A73003AEFE6 /* BGMAutoPauseMusic.mm */; settings = {COMPILER_FLAGS = "-frandom-seed=BGMApp-BGMAutoPauseMusic.mm"; }; };
@@ -264,6 +265,7 @@
 		19FE7FDAEBC3F0DB8C99823B /* BGMVolumeChangeListener.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BGMVolumeChangeListener.h; sourceTree = "<group>"; };
 		1A6610006610000000000000 /* BGMRoutePlayThroughManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BGMRoutePlayThroughManager.h; sourceTree = "<group>"; };
 		1A6610006610000000000001 /* BGMRoutePlayThroughManager.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = BGMRoutePlayThroughManager.mm; sourceTree = "<group>"; };
+		1A6610046610000000000000 /* BGMAppVolumesTests.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = BGMAppVolumesTests.mm; path = UnitTests/BGMAppVolumesTests.mm; sourceTree = "<group>"; };
 		1C09150723F010FB001EB0E1 /* set-version.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "set-version.sh"; sourceTree = "<group>"; };
 		1C0BD0A31BF1A8E6004F4CF5 /* BGMAutoPauseMusicPrefs.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = BGMAutoPauseMusicPrefs.h; path = Preferences/BGMAutoPauseMusicPrefs.h; sourceTree = "<group>"; };
 		1C0BD0A41BF1A8E6004F4CF5 /* BGMAutoPauseMusicPrefs.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = BGMAutoPauseMusicPrefs.mm; path = Preferences/BGMAutoPauseMusicPrefs.mm; sourceTree = "<group>"; };
@@ -788,6 +790,7 @@
 				1CCC4F4B1E581C40008053E4 /* BGMMusicPlayersUnitTests.mm */,
 				19FE761D0371DEF9FDF053D6 /* BGMPlayThroughTests.mm */,
 				1C687A6A23B889E000834B75 /* BGMPlayThroughRTLoggerTests.mm */,
+				1A6610046610000000000000 /* BGMAppVolumesTests.mm */,
 				1C62FE4423D3EAC500B9B68E /* Mocks */,
 			);
 			name = "Unit Tests";
@@ -1339,6 +1342,7 @@
 				19FE715E7338035C7BCD24E7 /* BGMPlayThroughRTLogger.cpp in Sources */,
 				19FE78EEC6D3C3B19D1FBD64 /* BGMDebugLogging.c in Sources */,
 				19FE7BD48C0CA2CAF16C9ACE /* BGMPlayThroughTests.mm in Sources */,
+				1A6610046610000000000001 /* BGMAppVolumesTests.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

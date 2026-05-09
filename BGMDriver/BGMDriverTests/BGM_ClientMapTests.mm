@@ -97,6 +97,7 @@ static BGM_Client client2(&client2Info);
     XCTAssertEqual(c1->mDoingIO, c2->mDoingIO);
     XCTAssertEqual(c1->mIsMusicPlayer, c2->mIsMusicPlayer);
     XCTAssertEqual(c1->mRelativeVolume, c2->mRelativeVolume);
+    XCTAssertEqual(c1->mOutputRouteID, c2->mOutputRouteID);
 }
 
 - (void)testClientConstruction {
@@ -220,5 +221,33 @@ static BGM_Client client2(&client2Info);
     });
 }
 
-@end
+- (void)testSetClientOutputRouteByPID {
+    BGM_ClientMap clientMap(&taskQueue);
+    clientMap.AddClient(client1);
+    clientMap.AddClient(client2);
 
+    XCTAssertTrue(clientMap.SetClientsOutputRoute(client1.mProcessID, kBGMOutputRoute_Alternate));
+
+    BGM_Client retrievedClient1;
+    XCTAssertTrue(clientMap.GetClientNonRT(client1.mClientID, &retrievedClient1));
+    XCTAssertEqual(retrievedClient1.mOutputRouteID, kBGMOutputRoute_Alternate);
+
+    BGM_Client retrievedClient2;
+    XCTAssertTrue(clientMap.GetClientNonRT(client2.mClientID, &retrievedClient2));
+    XCTAssertEqual(retrievedClient2.mOutputRouteID, kBGMOutputRoute_Default);
+}
+
+- (void)testSetClientOutputRouteByBundleID {
+    BGM_ClientMap clientMap(&taskQueue);
+    clientMap.AddClient(client1);
+    clientMap.AddClient(client2);
+
+    CACFString bundleID(CFSTR("com.example.background.music.client.two"), true);
+    XCTAssertTrue(clientMap.SetClientsOutputRoute(bundleID, kBGMOutputRoute_Alternate));
+
+    BGM_Client retrievedClient;
+    XCTAssertTrue(clientMap.GetClientNonRT(client2.mClientID, &retrievedClient));
+    XCTAssertEqual(retrievedClient.mOutputRouteID, kBGMOutputRoute_Alternate);
+}
+
+@end

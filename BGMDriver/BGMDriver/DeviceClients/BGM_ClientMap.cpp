@@ -413,6 +413,62 @@ bool BGM_ClientMap::SetClientsPanPosition(CACFString searchKey, SInt32 inPanPosi
     return didChangePanPosition;
 }
 
+bool BGM_ClientMap::SetClientsOutputRoute(pid_t searchKey, UInt32 inRouteID)
+{
+    bool didChangeOutputRoute = false;
+
+    CAMutex::Locker theShadowMapsLocker(mShadowMapsMutex);
+
+    auto theSetOutputRoutesInShadowMapsFunc = [&] {
+        auto theClients = GetClients(searchKey);
+        if(theClients != nullptr)
+        {
+            for(auto theClient: *theClients)
+            {
+                if(theClient->mOutputRouteID != inRouteID)
+                {
+                    theClient->mOutputRouteID = inRouteID;
+                    didChangeOutputRoute = true;
+                }
+            }
+        }
+    };
+
+    theSetOutputRoutesInShadowMapsFunc();
+    SwapInShadowMaps();
+    theSetOutputRoutesInShadowMapsFunc();
+
+    return didChangeOutputRoute;
+}
+
+bool BGM_ClientMap::SetClientsOutputRoute(CACFString searchKey, UInt32 inRouteID)
+{
+    bool didChangeOutputRoute = false;
+
+    CAMutex::Locker theShadowMapsLocker(mShadowMapsMutex);
+
+    auto theSetOutputRoutesInShadowMapsFunc = [&] {
+        auto theClients = GetClients(searchKey);
+        if(theClients != nullptr)
+        {
+            for(auto theClient: *theClients)
+            {
+                if(theClient->mOutputRouteID != inRouteID)
+                {
+                    theClient->mOutputRouteID = inRouteID;
+                    didChangeOutputRoute = true;
+                }
+            }
+        }
+    };
+
+    theSetOutputRoutesInShadowMapsFunc();
+    SwapInShadowMaps();
+    theSetOutputRoutesInShadowMapsFunc();
+
+    return didChangeOutputRoute;
+}
+
 void    BGM_ClientMap::UpdateClientIOStateNonRT(UInt32 inClientID, bool inDoingIO)
 {
     CAMutex::Locker theShadowMapsLocker(mShadowMapsMutex);
@@ -447,4 +503,3 @@ void    BGM_ClientMap::SwapInShadowMapsRT()
 }
 
 #pragma clang assume_nonnull end
-

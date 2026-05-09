@@ -17,6 +17,9 @@
 		1C30A69F1C1E98F000C05AA5 /* CAMutex.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1CB8B3841BBCEFE8000E2DD1 /* CAMutex.cpp */; };
 		1C38210E1C4A163A00A0C8C6 /* BGM_TaskQueue.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1C38210C1C4A163A00A0C8C6 /* BGM_TaskQueue.cpp */; settings = {COMPILER_FLAGS = "-frandom-seed=BGMDriver-BGM_TaskQueue.cpp"; }; };
 		1C3DB4871BE063C500EC8160 /* BGM_DeviceTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1C3DB4861BE063C500EC8160 /* BGM_DeviceTests.mm */; };
+		661000061C00000000000661 /* BGM_RouteMixer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 661000041C00000000000661 /* BGM_RouteMixer.cpp */; settings = {COMPILER_FLAGS = "-frandom-seed=BGMDriver-BGM_RouteMixer.cpp"; }; };
+		661000071C00000000000661 /* BGM_RouteMixer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 661000041C00000000000661 /* BGM_RouteMixer.cpp */; };
+		661000031C00000000000661 /* BGM_RouteMixerTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = 661000021C00000000000661 /* BGM_RouteMixerTests.mm */; };
 		1C6181A72388FC8A0068C4D3 /* CARingBuffer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1C6181A52388FC8A0068C4D3 /* CARingBuffer.cpp */; };
 		1C7010751F05ED5100D8CCDC /* BGM_AudibleState.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1C7010731F05ED5100D8CCDC /* BGM_AudibleState.cpp */; settings = {COMPILER_FLAGS = "-frandom-seed=BGMDriver-BGM_AudibleState.cpp"; }; };
 		1C7010761F05ED5100D8CCDC /* BGM_AudibleState.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1C7010731F05ED5100D8CCDC /* BGM_AudibleState.cpp */; };
@@ -107,6 +110,9 @@
 		1C38210F1C4A18DE00A0C8C6 /* CAPThread.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = CAPThread.cpp; path = PublicUtility/CAPThread.cpp; sourceTree = "<group>"; };
 		1C3821101C4A18DE00A0C8C6 /* CAPThread.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = CAPThread.h; path = PublicUtility/CAPThread.h; sourceTree = "<group>"; };
 		1C3DB4861BE063C500EC8160 /* BGM_DeviceTests.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = BGM_DeviceTests.mm; sourceTree = "<group>"; };
+		661000041C00000000000661 /* BGM_RouteMixer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BGM_RouteMixer.cpp; sourceTree = "<group>"; };
+		661000051C00000000000661 /* BGM_RouteMixer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BGM_RouteMixer.h; sourceTree = "<group>"; };
+		661000021C00000000000661 /* BGM_RouteMixerTests.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = BGM_RouteMixerTests.mm; sourceTree = "<group>"; };
 		1C6181A42388FC8A0068C4D3 /* CARingBuffer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = CARingBuffer.h; path = PublicUtility/CARingBuffer.h; sourceTree = "<group>"; };
 		1C6181A52388FC8A0068C4D3 /* CARingBuffer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = CARingBuffer.cpp; path = PublicUtility/CARingBuffer.cpp; sourceTree = "<group>"; };
 		1C7010731F05ED5100D8CCDC /* BGM_AudibleState.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BGM_AudibleState.cpp; sourceTree = "<group>"; };
@@ -233,6 +239,7 @@
 				1C8034DC1BDD073B00668E00 /* BGM_ClientsTests.mm */,
 				277EE6581C7269910037F1EE /* BGM_ClientMapTests.mm */,
 				1C3DB4861BE063C500EC8160 /* BGM_DeviceTests.mm */,
+				661000021C00000000000661 /* BGM_RouteMixerTests.mm */,
 				1C8034DE1BDD073B00668E00 /* Info.plist */,
 			);
 			path = BGMDriverTests;
@@ -272,6 +279,8 @@
 				1CDF3ABD1E8644C20001E9B7 /* BGM_AbstractDevice.cpp */,
 				1CB8B37F1BBCCF87000E2DD1 /* BGM_Device.h */,
 				1CB8B37E1BBCCF87000E2DD1 /* BGM_Device.cpp */,
+				661000051C00000000000661 /* BGM_RouteMixer.h */,
+				661000041C00000000000661 /* BGM_RouteMixer.cpp */,
 				1C7010741F05ED5100D8CCDC /* BGM_AudibleState.h */,
 				1C7010731F05ED5100D8CCDC /* BGM_AudibleState.cpp */,
 				1CDF3ABB1E863B980001E9B7 /* BGM_NullDevice.h */,
@@ -538,6 +547,7 @@
 				277EE6631C728CC70037F1EE /* CADispatchQueue.cpp in Sources */,
 				277EE6611C728CAE0037F1EE /* BGM_Object.cpp in Sources */,
 				277EE6601C728CA70037F1EE /* BGM_Device.cpp in Sources */,
+				661000071C00000000000661 /* BGM_RouteMixer.cpp in Sources */,
 				277EE65E1C728C9D0037F1EE /* BGM_PlugIn.cpp in Sources */,
 				277EE65F1C728C9D0037F1EE /* CAPThread.cpp in Sources */,
 				277EE65A1C728C630037F1EE /* BGM_Client.cpp in Sources */,
@@ -552,6 +562,7 @@
 				277EE6591C7269910037F1EE /* BGM_ClientMapTests.mm in Sources */,
 				1CC1DF8D1BE5705700FB8FE4 /* CACFDictionary.cpp in Sources */,
 				1C3DB4871BE063C500EC8160 /* BGM_DeviceTests.mm in Sources */,
+				661000031C00000000000661 /* BGM_RouteMixerTests.mm in Sources */,
 				1C8034DD1BDD073B00668E00 /* BGM_ClientsTests.mm in Sources */,
 				19FE761291BF07AEA278F25C /* BGM_MuteControl.cpp in Sources */,
 				19FE742AEBE30B21C4CF9285 /* BGM_Control.cpp in Sources */,
@@ -565,6 +576,7 @@
 				1CA2A9E21E8D1D08007A76A4 /* BGM_Stream.cpp in Sources */,
 				1C7010751F05ED5100D8CCDC /* BGM_AudibleState.cpp in Sources */,
 				1CB8B3801BBCCF87000E2DD1 /* BGM_Device.cpp in Sources */,
+				661000061C00000000000661 /* BGM_RouteMixer.cpp in Sources */,
 				1C0CB6B91C642C600084C15A /* BGM_Client.cpp in Sources */,
 				1CB8B3921BBCF50A000E2DD1 /* BGM_WrappedAudioEngine.cpp in Sources */,
 				1CB8B36E1BBBD541000E2DD1 /* BGM_PlugInInterface.cpp in Sources */,

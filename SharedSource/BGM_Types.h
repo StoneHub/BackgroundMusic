@@ -74,6 +74,7 @@ enum
     kObjectID_Stream_Input_UI_Sounds            = 10,  // Belongs to kObjectID_Device_UI_Sounds
     kObjectID_Stream_Output_UI_Sounds           = 11,  // Belongs to kObjectID_Device_UI_Sounds
     kObjectID_Volume_Output_Master_UI_Sounds    = 12,  // Belongs to kObjectID_Device_UI_Sounds
+    kObjectID_Stream_Input_AlternateRoute       = 13,  // Belongs to kObjectID_Device
 };
 
 // AudioObjectPropertyElement docs: "Elements are numbered sequentially where 0 represents the
@@ -119,6 +120,9 @@ enum
     // will add new app volumes or replace existing ones, but there's currently no way to delete an app from
     // the internal collection.
     kAudioDeviceCustomPropertyAppVolumes                              = 'apvs',
+    // A CFArray of CFDictionaries. Each dictionary identifies an app by PID and/or bundle ID and assigns
+    // that app to a BGM output route.
+    kAudioDeviceCustomPropertyAppOutputRoutes                         = 'aprt',
     // A CFArray of CFBooleans indicating which of BGMDevice's controls are enabled. All controls are enabled
     // by default. This property is settable. See the array indices below for more info.
     kAudioDeviceCustomPropertyEnabledOutputControls                   = 'bgct'
@@ -153,6 +157,17 @@ enum BGMDeviceAudibleState : SInt32
 #define kBGMAppVolumesKey_ProcessID         "pid"
 // The app's bundle ID as a CFString. May be omitted if kBGMAppVolumesKey_ProcessID is present.
 #define kBGMAppVolumesKey_BundleID          "bid"
+
+enum
+{
+    kBGMOutputRoute_Default = 0,
+    kBGMOutputRoute_Alternate = 1
+};
+
+// kAudioDeviceCustomPropertyAppOutputRoutes keys
+#define kBGMAppOutputRoutesKey_ProcessID    "pid"
+#define kBGMAppOutputRoutesKey_BundleID     "bid"
+#define kBGMAppOutputRoutesKey_RouteID      "rid"
 
 // Volume curve range for app volumes
 #define kAppRelativeVolumeMaxRawValue   100
@@ -205,6 +220,12 @@ static const AudioObjectPropertyAddress kBGMRunningSomewhereOtherThanBGMAppAddre
 
 static const AudioObjectPropertyAddress kBGMAppVolumesAddress = {
     kAudioDeviceCustomPropertyAppVolumes,
+    kAudioObjectPropertyScopeGlobal,
+    kAudioObjectPropertyElementMaster
+};
+
+static const AudioObjectPropertyAddress kBGMAppOutputRoutesAddress = {
+    kAudioDeviceCustomPropertyAppOutputRoutes,
     kAudioObjectPropertyScopeGlobal,
     kAudioObjectPropertyElementMaster
 };
@@ -268,4 +289,3 @@ public:
 static const UInt64 kStartIOTimeoutNsec = 30 * NSEC_PER_SEC;
 
 #endif /* SharedSource__BGM_Types */
-

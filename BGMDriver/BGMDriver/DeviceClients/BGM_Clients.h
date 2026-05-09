@@ -96,6 +96,7 @@ public:
     
     Float32                             GetClientRelativeVolumeRT(UInt32 inClientID) const;
     SInt32                              GetClientPanPositionRT(UInt32 inClientID) const;
+    UInt32                              GetClientOutputRouteRT(UInt32 inClientID) const;
     
     // Copies the current and past clients into an array in the format expected for
     // kAudioDeviceCustomPropertyAppVolumes. (Except that CACFArray and CACFDictionary are used instead
@@ -109,6 +110,7 @@ public:
     //
     // Returns true if any clients' relative volumes were changed.
     bool                                SetClientsRelativeVolumes(const CACFArray inAppVolumes);
+    bool                                SetClientsOutputRoutes(const CACFArray inAppOutputRoutes);
     
 private:
     AudioObjectID                       mOwnerDeviceID;
@@ -148,4 +150,3 @@ private:
 #pragma clang assume_nonnull end
 
 #endif /* __BGMDriver__BGM_Clients__ */
-

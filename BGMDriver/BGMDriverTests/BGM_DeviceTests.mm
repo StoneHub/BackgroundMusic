@@ -46,6 +46,11 @@ public:
     TestBGM_Device();
     ~TestBGM_Device() = default;
 
+    void CopyRouteForTest(UInt32 routeID, UInt32 frameCount, Float32* outBuffer)
+    {
+        CopyRouteOutputData(routeID, frameCount, outBuffer);
+    }
+
 };
 
 TestBGM_Device::TestBGM_Device()
@@ -55,6 +60,7 @@ TestBGM_Device::TestBGM_Device()
                CFSTR(kBGMDeviceUID),
                CFSTR(kBGMDeviceModelUID),
                kObjectID_Stream_Input,
+               kObjectID_Stream_Input_AlternateRoute,
                kObjectID_Stream_Output,
                kObjectID_Volume_Output_Master,
                kObjectID_Mute_Output_Master)
@@ -219,6 +225,158 @@ TestBGM_Device::TestBGM_Device()
     });
 }
 
+- (void)testCustomPropertyAppOutputRoutes_isListedAndSettable {
+    XCTAssert(testDevice->HasProperty(kObjectID_Device, 0, kBGMAppOutputRoutesAddress));
+    XCTAssert(testDevice->IsPropertySettable(kObjectID_Device, 0, kBGMAppOutputRoutesAddress));
+
+    UInt32 dataSize = testDevice->GetPropertyDataSize(kObjectID_Device,
+                                                      0,
+                                                      kBGMAppOutputRoutesAddress,
+                                                      0,
+                                                      nullptr);
+    XCTAssertEqual(dataSize, sizeof(CFArrayRef));
+}
+
+- (void)testCustomPropertyAppOutputRoutes_acceptsValidArray {
+    NSArray* routes = @[
+        @{
+            @kBGMAppOutputRoutesKey_ProcessID: @1234,
+            @kBGMAppOutputRoutesKey_BundleID: @"com.example.background.music.client",
+            @kBGMAppOutputRoutesKey_RouteID: @(kBGMOutputRoute_Alternate)
+        }
+    ];
+    CFArrayRef routesRef = (__bridge CFArrayRef)routes;
+
+    XCTAssertNoThrow(testDevice->SetPropertyData(/* inObjectID = */ kObjectID_Device,
+                                                 /* inClientPID = */ 1234,
+                                                 /* inAddress = */ kBGMAppOutputRoutesAddress,
+                                                 /* inQualifierDataSize = */ 0,
+                                                 /* inQualifierData = */ nullptr,
+                                                 /* inDataSize = */ sizeof(CFArrayRef),
+                                                 /* inData = */ &routesRef));
+}
+
+- (void)testDoIOOperation_routedClientIsSplitFromDefaultMix {
+    const int kFrameSize = 2;
+
+    AudioServerPlugInClientInfo client1Info = {
+        /* mClientID = */ 701,
+        /* mProcessID = */ 1701,
+        /* mIsNativeEndian = */ true,
+        /* mBundleID = */ CFSTR("com.example.background.music.route.one")
+    };
+    AudioServerPlugInClientInfo client2Info = {
+        /* mClientID = */ 702,
+        /* mProcessID = */ 1702,
+        /* mIsNativeEndian = */ true,
+        /* mBundleID = */ CFSTR("com.example.background.music.route.two")
+    };
+    testDevice->AddClient(&client1Info);
+    testDevice->AddClient(&client2Info);
+
+    NSArray* routes = @[
+        @{
+            @kBGMAppOutputRoutesKey_ProcessID: @(client1Info.mProcessID),
+            @kBGMAppOutputRoutesKey_BundleID: @"com.example.background.music.route.one",
+            @kBGMAppOutputRoutesKey_RouteID: @(kBGMOutputRoute_Alternate)
+        }
+    ];
+    CFArrayRef routesRef = (__bridge CFArrayRef)routes;
+    testDevice->SetPropertyData(kObjectID_Device,
+                                0,
+                                kBGMAppOutputRoutesAddress,
+                                0,
+                                nullptr,
+                                sizeof(CFArrayRef),
+                                &routesRef);
+
+    AudioServerPlugInIOCycleInfo cycleInfo {};
+    cycleInfo.mOutputTime.mSampleTime = 512.0;
+    cycleInfo.mInputTime.mSampleTime = 512.0;
+
+    Float32 client1Buffer[kFrameSize * 2] = { 0.25f, 0.5f, 0.25f, 0.5f };
+    Float32 client2Buffer[kFrameSize * 2] = { 0.10f, 0.2f, 0.10f, 0.2f };
+
+    testDevice->DoIOOperation(kObjectID_Stream_Output,
+                              client1Info.mClientID,
+                              kAudioServerPlugInIOOperationProcessOutput,
+                              kFrameSize,
+                              cycleInfo,
+                              client1Buffer,
+                              nullptr);
+
+    for(int i = 0; i < kFrameSize * 2; i++)
+    {
+        XCTAssertEqual(client1Buffer[i], 0.0f);
+    }
+
+    testDevice->DoIOOperation(kObjectID_Stream_Output,
+                              client2Info.mClientID,
+                              kAudioServerPlugInIOOperationProcessOutput,
+                              kFrameSize,
+                              cycleInfo,
+                              client2Buffer,
+                              nullptr);
+
+    testDevice->DoIOOperation(kObjectID_Stream_Output,
+                              0,
+                              kAudioServerPlugInIOOperationWriteMix,
+                              kFrameSize,
+                              cycleInfo,
+                              client2Buffer,
+                              nullptr);
+
+    Float32 defaultOutput[kFrameSize * 2] = {};
+    testDevice->DoIOOperation(kObjectID_Stream_Output,
+                              0,
+                              kAudioServerPlugInIOOperationReadInput,
+                              kFrameSize,
+                              cycleInfo,
+                              defaultOutput,
+                              nullptr);
+
+    for(int i = 0; i < kFrameSize * 2; i++)
+    {
+        XCTAssertEqual(defaultOutput[i], client2Buffer[i]);
+    }
+
+    Float32 alternateOutput[kFrameSize * 2] = {};
+    testDevice->CopyRouteForTest(kBGMOutputRoute_Alternate, kFrameSize, alternateOutput);
+
+    XCTAssertEqual(alternateOutput[0], 0.25f);
+    XCTAssertEqual(alternateOutput[1], 0.5f);
+    XCTAssertEqual(alternateOutput[2], 0.25f);
+    XCTAssertEqual(alternateOutput[3], 0.5f);
+}
+
+- (void)testInputStreamsIncludeAlternateRoute {
+    UInt32 dataSize = testDevice->GetPropertyDataSize(kObjectID_Device,
+                                                      0,
+                                                      { kAudioDevicePropertyStreams,
+                                                        kAudioObjectPropertyScopeInput,
+                                                        kAudioObjectPropertyElementMaster },
+                                                      0,
+                                                      nullptr);
+    XCTAssertEqual(dataSize, 2 * sizeof(AudioObjectID));
+
+    AudioObjectID streams[2] = {};
+    UInt32 outDataSize = 0;
+    testDevice->GetPropertyData(kObjectID_Device,
+                                0,
+                                { kAudioDevicePropertyStreams,
+                                  kAudioObjectPropertyScopeInput,
+                                  kAudioObjectPropertyElementMaster },
+                                0,
+                                nullptr,
+                                sizeof(streams),
+                                outDataSize,
+                                streams);
+
+    XCTAssertEqual(outDataSize, 2 * sizeof(AudioObjectID));
+    XCTAssertEqual(streams[0], kObjectID_Stream_Input);
+    XCTAssertEqual(streams[1], kObjectID_Stream_Input_AlternateRoute);
+}
+
 // TODO: Performance tests?
 - (void) testPerformanceExample {
     // This is an example of a performance test case.
@@ -228,4 +386,3 @@ TestBGM_Device::TestBGM_Device()
 }
 
 @end
-

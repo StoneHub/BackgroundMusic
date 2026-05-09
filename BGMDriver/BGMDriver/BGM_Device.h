@@ -37,6 +37,7 @@
 #include "BGM_Clients.h"
 #include "BGM_TaskQueue.h"
 #include "BGM_AudibleState.h"
+#include "BGM_RouteMixer.h"
 #include "BGM_Stream.h"
 #include "BGM_VolumeControl.h"
 #include "BGM_MuteControl.h"
@@ -69,8 +70,9 @@ protected:
                                 BGM_Device(AudioObjectID inObjectID,
 										   const CFStringRef __nonnull inDeviceName,
                                            const CFStringRef __nonnull inDeviceUID,
-										   const CFStringRef __nonnull inDeviceModelUID,
+                                           const CFStringRef __nonnull inDeviceModelUID,
                                            AudioObjectID inInputStreamID,
+                                           AudioObjectID inAlternateInputStreamID,
                                            AudioObjectID inOutputStreamID,
                                            AudioObjectID inOutputVolumeControlID,
 										   AudioObjectID inOutputMuteControlID);
@@ -118,6 +120,9 @@ private:
     void						WriteOutputData(UInt32 inIOBufferFrameSize, Float64 inSampleTime, const void* __nonnull inBuffer);
     void                        ApplyClientRelativeVolume(UInt32 inClientID, UInt32 inIOBufferFrameSize, void* __nonnull inBuffer) const;
 
+protected:
+    void                        CopyRouteOutputData(UInt32 inRouteID, UInt32 inIOBufferFrameSize, void* __nonnull outBuffer) const;
+
 #pragma mark Accessors
 
 public:
@@ -142,6 +147,8 @@ private:
 
 	/*! @return The number of Audio Objects belonging to this device, e.g. streams and controls. */
 	UInt32 						GetNumberOfSubObjects() const;
+    UInt32                      GetNumberOfInputStreams() const;
+    UInt32                      GetNumberOfStreams() const;
 	/*! @return The number of Audio Objects with output scope belonging to this device. */
     UInt32 						GetNumberOfOutputSubObjects() const;
 	/*!
@@ -216,10 +223,6 @@ private:
 	enum
 	{
 		// The number of global/output sub-objects varies because the controls can be disabled.
-								kNumberOfInputSubObjects			= 1,
-
-								kNumberOfStreams					= 2,
-								kNumberOfInputStreams				= 1,
 								kNumberOfOutputStreams				= 1
 	};
 
@@ -249,9 +252,11 @@ private:
     }                           mLoopbackTime;
 	
     BGM_Stream                  mInputStream;
+    BGM_Stream                  mAlternateRouteInputStream;
     BGM_Stream                  mOutputStream;
 
     BGM_AudibleState            mAudibleState;
+    BGM_RouteMixer              mRouteMixer;
 
     enum class ChangeAction : UInt64
     {
@@ -267,4 +272,3 @@ private:
 };
 
 #endif /* BGMDriver__BGM_Device */
-

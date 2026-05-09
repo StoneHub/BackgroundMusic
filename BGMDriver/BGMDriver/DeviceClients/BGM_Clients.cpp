@@ -311,6 +311,13 @@ SInt32 BGM_Clients::GetClientPanPositionRT(UInt32 inClientID) const
     return (didGetClient ? theClient.mPanPosition : kAppPanCenterRawValue);
 }
 
+UInt32 BGM_Clients::GetClientOutputRouteRT(UInt32 inClientID) const
+{
+    BGM_Client theClient;
+    bool didGetClient = mClientMap.GetClientRT(inClientID, &theClient);
+    return (didGetClient ? theClient.mOutputRouteID : kBGMOutputRoute_Default);
+}
+
 bool    BGM_Clients::SetClientsRelativeVolumes(const CACFArray inAppVolumes)
 {
     bool didChangeAppVolumes = false;
@@ -392,3 +399,44 @@ bool    BGM_Clients::SetClientsRelativeVolumes(const CACFArray inAppVolumes)
     return didChangeAppVolumes;
 }
 
+bool    BGM_Clients::SetClientsOutputRoutes(const CACFArray inAppOutputRoutes)
+{
+    bool didChangeAppOutputRoutes = false;
+
+    for(UInt32 i = 0; i < inAppOutputRoutes.GetNumberItems(); i++)
+    {
+        CACFDictionary theAppOutputRoute(false);
+        inAppOutputRoutes.GetCACFDictionary(i, theAppOutputRoute);
+
+        SInt32 theRouteID;
+        bool didFindRouteID = theAppOutputRoute.GetSInt32(CFSTR(kBGMAppOutputRoutesKey_RouteID), theRouteID);
+        BGMAssert(didFindRouteID, "BGM_Clients::SetClientsOutputRoutes: No route ID");
+        BGMAssert(theRouteID == kBGMOutputRoute_Default || theRouteID == kBGMOutputRoute_Alternate,
+                  "BGM_Clients::SetClientsOutputRoutes: Invalid route ID");
+        (void)didFindRouteID;
+
+        pid_t theAppPID;
+        bool didFindPID = theAppOutputRoute.GetSInt32(CFSTR(kBGMAppOutputRoutesKey_ProcessID), theAppPID);
+
+        CACFString theAppBundleID;
+        theAppBundleID.DontAllowRelease();
+        theAppOutputRoute.GetCACFString(CFSTR(kBGMAppOutputRoutesKey_BundleID), theAppBundleID);
+
+        BGMAssert(didFindPID || theAppBundleID.IsValid(),
+                  "BGM_Clients::SetClientsOutputRoutes: No PID or bundle ID");
+
+        if(didFindPID &&
+           mClientMap.SetClientsOutputRoute(theAppPID, static_cast<UInt32>(theRouteID)))
+        {
+            didChangeAppOutputRoutes = true;
+        }
+
+        if(theAppBundleID.IsValid() &&
+           mClientMap.SetClientsOutputRoute(theAppBundleID, static_cast<UInt32>(theRouteID)))
+        {
+            didChangeAppOutputRoutes = true;
+        }
+    }
+
+    return didChangeAppOutputRoutes;
+}

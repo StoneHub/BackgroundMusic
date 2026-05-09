@@ -139,6 +139,9 @@ public:
     // Returns true if a client for bundle ID inAppBundleID was found and its pan position changed.
     // inAppBundleID may contain a null CFStringRef, in which case it returns false.
     bool                                                SetClientsPanPosition(CACFString inAppBundleID, SInt32 inPanPosition);
+
+    bool                                                SetClientsOutputRoute(pid_t inAppPID, UInt32 inRouteID);
+    bool                                                SetClientsOutputRoute(CACFString inAppBundleID, UInt32 inRouteID);
     
     void                                                StartIONonRT(UInt32 inClientID) { UpdateClientIOStateNonRT(inClientID, true); }
     void                                                StopIONonRT(UInt32 inClientID) { UpdateClientIOStateNonRT(inClientID, false); }
@@ -193,4 +196,3 @@ private:
 #pragma clang assume_nonnull end
 
 #endif /* __BGMDriver__BGM_ClientMap__ */
-

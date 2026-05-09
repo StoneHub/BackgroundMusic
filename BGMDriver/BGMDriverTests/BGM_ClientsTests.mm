@@ -126,5 +126,22 @@ static const AudioServerPlugInClientInfo client2Info = {
     });
 }
 
-@end
+- (void)testSetClientsOutputRoutesByPID {
+    clients->AddClient(&client1Info);
+    clients->AddClient(&client2Info);
 
+    NSArray* routes = @[
+        @{
+            @kBGMAppOutputRoutesKey_ProcessID: @(client1Info.mProcessID),
+            @kBGMAppOutputRoutesKey_BundleID: @"com.bearisdriving.BGMDriver.ClientOne",
+            @kBGMAppOutputRoutesKey_RouteID: @(kBGMOutputRoute_Alternate)
+        }
+    ];
+
+    CACFArray routeArray((__bridge CFArrayRef)routes, false);
+    XCTAssertTrue(clients->SetClientsOutputRoutes(routeArray));
+    XCTAssertEqual(clients->GetClientOutputRouteRT(client1Info.mClientID), kBGMOutputRoute_Alternate);
+    XCTAssertEqual(clients->GetClientOutputRouteRT(client2Info.mClientID), kBGMOutputRoute_Default);
+}
+
+@end

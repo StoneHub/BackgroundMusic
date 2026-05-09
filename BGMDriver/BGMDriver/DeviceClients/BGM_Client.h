@@ -26,6 +26,9 @@
 // PublicUtility Includes
 #include "CACFString.h"
 
+// BGMDriver Includes
+#include "BGM_Types.h"
+
 // System Includes
 #include <CoreAudio/AudioServerPlugIn.h>
 
@@ -74,10 +77,13 @@ public:
     
     // The client's pan position, in the range [-100, 100] where -100 is left and 100 is right
     SInt32                        mPanPosition = 0;
+
+    // The output route this client should be removed from the default mix and copied to.
+    // Route 0 is the normal Background Music output path.
+    UInt32                        mOutputRouteID = kBGMOutputRoute_Default;
     
 };
 
 #pragma clang assume_nonnull end
 
 #endif /* __BGMDriver__BGM_Client__ */
-

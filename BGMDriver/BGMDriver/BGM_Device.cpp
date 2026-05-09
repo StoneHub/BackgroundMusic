@@ -79,8 +79,9 @@ void	BGM_Device::StaticInitializer()
         sInstance = new BGM_Device(kObjectID_Device,
                                    CFSTR(kDeviceName),
 								   CFSTR(kBGMDeviceUID),
-								   CFSTR(kBGMDeviceModelUID),
+                                   CFSTR(kBGMDeviceModelUID),
                                    kObjectID_Stream_Input,
+                                   kObjectID_Stream_Input_AlternateRoute,
                                    kObjectID_Stream_Output,
 								   kObjectID_Volume_Output_Master,
 								   kObjectID_Mute_Output_Master);
@@ -90,8 +91,9 @@ void	BGM_Device::StaticInitializer()
         sUISoundsInstance = new BGM_Device(kObjectID_Device_UI_Sounds,
 										   CFSTR(kDeviceName_UISounds),
 										   CFSTR(kBGMDeviceUID_UISounds),
-										   CFSTR(kBGMDeviceModelUID_UISounds),
+                                           CFSTR(kBGMDeviceModelUID_UISounds),
                                            kObjectID_Stream_Input_UI_Sounds,
+                                           kAudioObjectUnknown,
                                            kObjectID_Stream_Output_UI_Sounds,
                                            kObjectID_Volume_Output_Master_UI_Sounds,
                                            kAudioObjectUnknown);  // No mute control.
@@ -124,8 +126,9 @@ void	BGM_Device::StaticInitializer()
 BGM_Device::BGM_Device(AudioObjectID inObjectID,
 					   const CFStringRef __nonnull inDeviceName,
 					   const CFStringRef __nonnull inDeviceUID,
-					   const CFStringRef __nonnull inDeviceModelUID,
+                       const CFStringRef __nonnull inDeviceModelUID,
                        AudioObjectID inInputStreamID,
+                       AudioObjectID inAlternateInputStreamID,
                        AudioObjectID inOutputStreamID,
 					   AudioObjectID inOutputVolumeControlID,
 					   AudioObjectID inOutputMuteControlID)
@@ -139,6 +142,7 @@ BGM_Device::BGM_Device(AudioObjectID inObjectID,
     mWrappedAudioEngine(nullptr),
     mClients(inObjectID, &mTaskQueue),
     mInputStream(inInputStreamID, inObjectID, false, kSampleRateDefault),
+    mAlternateRouteInputStream(inAlternateInputStreamID, inObjectID, false, kSampleRateDefault),
     mOutputStream(inOutputStreamID, inObjectID, false, kSampleRateDefault),
     mAudibleState(),
     mVolumeControl(inOutputVolumeControlID, GetObjectID()),
@@ -160,6 +164,10 @@ void	BGM_Device::Activate()
 	//_HW_Open();
 
 	mInputStream.Activate();
+    if(mAlternateRouteInputStream.GetObjectID() != kAudioObjectUnknown)
+    {
+        mAlternateRouteInputStream.Activate();
+    }
 	mOutputStream.Activate();
 
 	if(mVolumeControl.GetObjectID() != kAudioObjectUnknown)
@@ -186,6 +194,7 @@ void	BGM_Device::Deactivate()
 
     // Mark the device's sub-objects inactive.
 	mInputStream.Deactivate();
+    mAlternateRouteInputStream.Deactivate();
 	mOutputStream.Deactivate();
     mVolumeControl.Deactivate();
     mMuteControl.Deactivate();
@@ -328,6 +337,7 @@ bool	BGM_Device::Device_HasProperty(AudioObjectID inObjectID, pid_t inClientPID,
         case kAudioDeviceCustomPropertyMusicPlayerBundleID:
         case kAudioDeviceCustomPropertyDeviceIsRunningSomewhereOtherThanBGMApp:
         case kAudioDeviceCustomPropertyAppVolumes:
+        case kAudioDeviceCustomPropertyAppOutputRoutes:
         case kAudioDeviceCustomPropertyEnabledOutputControls:
 			theAnswer = true;
 			break;
@@ -375,6 +385,7 @@ bool	BGM_Device::Device_IsPropertySettable(AudioObjectID inObjectID, pid_t inCli
         case kAudioDeviceCustomPropertyMusicPlayerProcessID:
         case kAudioDeviceCustomPropertyMusicPlayerBundleID:
         case kAudioDeviceCustomPropertyAppVolumes:
+        case kAudioDeviceCustomPropertyAppOutputRoutes:
         case kAudioDeviceCustomPropertyEnabledOutputControls:
 			theAnswer = true;
 			break;
@@ -405,7 +416,7 @@ UInt32	BGM_Device::Device_GetPropertyDataSize(AudioObjectID inObjectID, pid_t in
                         break;
                         
                     case kAudioObjectPropertyScopeInput:
-                        theAnswer = kNumberOfInputSubObjects * sizeof(AudioObjectID);
+                        theAnswer = GetNumberOfInputStreams() * sizeof(AudioObjectID);
                         break;
                         
                     case kAudioObjectPropertyScopeOutput:
@@ -424,11 +435,11 @@ UInt32	BGM_Device::Device_GetPropertyDataSize(AudioObjectID inObjectID, pid_t in
                 switch(inAddress.mScope)
                 {
                     case kAudioObjectPropertyScopeGlobal:
-                        theAnswer = kNumberOfStreams * sizeof(AudioObjectID);
+                        theAnswer = GetNumberOfStreams() * sizeof(AudioObjectID);
                         break;
                         
                     case kAudioObjectPropertyScopeInput:
-                        theAnswer = kNumberOfInputStreams * sizeof(AudioObjectID);
+                        theAnswer = GetNumberOfInputStreams() * sizeof(AudioObjectID);
                         break;
                         
                     case kAudioObjectPropertyScopeOutput:
@@ -462,7 +473,7 @@ UInt32	BGM_Device::Device_GetPropertyDataSize(AudioObjectID inObjectID, pid_t in
             break;
             
         case kAudioObjectPropertyCustomPropertyInfoList:
-            theAnswer = sizeof(AudioServerPlugInCustomPropertyInfo) * 6;
+            theAnswer = sizeof(AudioServerPlugInCustomPropertyInfo) * 7;
             break;
             
         case kAudioDeviceCustomPropertyDeviceAudibleState:
@@ -483,6 +494,10 @@ UInt32	BGM_Device::Device_GetPropertyDataSize(AudioObjectID inObjectID, pid_t in
             
         case kAudioDeviceCustomPropertyAppVolumes:
             theAnswer = sizeof(CFPropertyListRef);
+            break;
+
+        case kAudioDeviceCustomPropertyAppOutputRoutes:
+            theAnswer = sizeof(CFArrayRef);
             break;
 
         case kAudioDeviceCustomPropertyEnabledOutputControls:
@@ -555,35 +570,40 @@ void	BGM_Device::Device_GetPropertyData(AudioObjectID inObjectID, pid_t inClient
 
                         if(theNumberItemsToFetch > 1)
                         {
-                            reinterpret_cast<AudioObjectID*>(outData)[1] = mOutputStream.GetObjectID();
+                            reinterpret_cast<AudioObjectID*>(outData)[1] = mAlternateRouteInputStream.GetObjectID();
+                        }
+
+                        if(theNumberItemsToFetch > 2)
+                        {
+                            reinterpret_cast<AudioObjectID*>(outData)[2] = mOutputStream.GetObjectID();
                         }
 
                         // If at least one of the controls is enabled, and there's room, return one.
-						if(theNumberItemsToFetch > 2)
+						if(theNumberItemsToFetch > 3)
 						{
 							if(mVolumeControl.IsActive())
 							{
-								reinterpret_cast<AudioObjectID*>(outData)[2] = mVolumeControl.GetObjectID();
+								reinterpret_cast<AudioObjectID*>(outData)[3] = mVolumeControl.GetObjectID();
 							}
 							else if(mMuteControl.IsActive())
 							{
-								reinterpret_cast<AudioObjectID*>(outData)[2] = mMuteControl.GetObjectID();
+								reinterpret_cast<AudioObjectID*>(outData)[3] = mMuteControl.GetObjectID();
 							}
 						}
 
 						// If both controls are enabled, and there's room, return the mute control as well.
-                        if(theNumberItemsToFetch > 3 && mVolumeControl.IsActive() && mMuteControl.IsActive())
+                        if(theNumberItemsToFetch > 4 && mVolumeControl.IsActive() && mMuteControl.IsActive())
                         {
-							reinterpret_cast<AudioObjectID*>(outData)[3] = mMuteControl.GetObjectID();
+							reinterpret_cast<AudioObjectID*>(outData)[4] = mMuteControl.GetObjectID();
                         }
                     }
 					break;
 					
 				case kAudioObjectPropertyScopeInput:
 					//	input scope means just the objects on the input side
-					if(theNumberItemsToFetch > kNumberOfInputSubObjects)
+					if(theNumberItemsToFetch > GetNumberOfInputStreams())
 					{
-						theNumberItemsToFetch = kNumberOfInputSubObjects;
+						theNumberItemsToFetch = GetNumberOfInputStreams();
 					}
 					
 					//	fill out the list with the right objects
@@ -591,6 +611,10 @@ void	BGM_Device::Device_GetPropertyData(AudioObjectID inObjectID, pid_t inClient
 					{
                         reinterpret_cast<AudioObjectID*>(outData)[0] = mInputStream.GetObjectID();
 					}
+                    if(theNumberItemsToFetch > 1)
+                    {
+                        reinterpret_cast<AudioObjectID*>(outData)[1] = mAlternateRouteInputStream.GetObjectID();
+                    }
 					break;
 					
 				case kAudioObjectPropertyScopeOutput:
@@ -691,9 +715,9 @@ void	BGM_Device::Device_GetPropertyData(AudioObjectID inObjectID, pid_t inClient
 			{
 				case kAudioObjectPropertyScopeGlobal:
 					//	global scope means return all streams
-					if(theNumberItemsToFetch > kNumberOfStreams)
+					if(theNumberItemsToFetch > GetNumberOfStreams())
 					{
-						theNumberItemsToFetch = kNumberOfStreams;
+						theNumberItemsToFetch = GetNumberOfStreams();
 					}
 					
 					//	fill out the list with as many objects as requested
@@ -703,15 +727,19 @@ void	BGM_Device::Device_GetPropertyData(AudioObjectID inObjectID, pid_t inClient
 					}
 					if(theNumberItemsToFetch > 1)
 					{
-						reinterpret_cast<AudioObjectID*>(outData)[1] = mOutputStream.GetObjectID();
+						reinterpret_cast<AudioObjectID*>(outData)[1] = mAlternateRouteInputStream.GetObjectID();
 					}
+                    if(theNumberItemsToFetch > 2)
+                    {
+                        reinterpret_cast<AudioObjectID*>(outData)[2] = mOutputStream.GetObjectID();
+                    }
 					break;
 					
 				case kAudioObjectPropertyScopeInput:
 					//	input scope means just the objects on the input side
-					if(theNumberItemsToFetch > kNumberOfInputStreams)
+					if(theNumberItemsToFetch > GetNumberOfInputStreams())
 					{
-						theNumberItemsToFetch = kNumberOfInputStreams;
+						theNumberItemsToFetch = GetNumberOfInputStreams();
 					}
 					
 					//	fill out the list with as many objects as requested
@@ -719,6 +747,10 @@ void	BGM_Device::Device_GetPropertyData(AudioObjectID inObjectID, pid_t inClient
 					{
 						reinterpret_cast<AudioObjectID*>(outData)[0] = mInputStream.GetObjectID();
 					}
+                    if(theNumberItemsToFetch > 1)
+                    {
+                        reinterpret_cast<AudioObjectID*>(outData)[1] = mAlternateRouteInputStream.GetObjectID();
+                    }
 					break;
 					
 				case kAudioObjectPropertyScopeOutput:
@@ -889,9 +921,9 @@ void	BGM_Device::Device_GetPropertyData(AudioObjectID inObjectID, pid_t inClient
             theNumberItemsToFetch = inDataSize / sizeof(AudioServerPlugInCustomPropertyInfo);
             
             //	clamp it to the number of items we have
-            if(theNumberItemsToFetch > 6)
+            if(theNumberItemsToFetch > 7)
             {
-                theNumberItemsToFetch = 6;
+                theNumberItemsToFetch = 7;
             }
             
             if(theNumberItemsToFetch > 0)
@@ -929,6 +961,12 @@ void	BGM_Device::Device_GetPropertyData(AudioObjectID inObjectID, pid_t inClient
                 ((AudioServerPlugInCustomPropertyInfo*)outData)[5].mSelector = kAudioDeviceCustomPropertyEnabledOutputControls;
                 ((AudioServerPlugInCustomPropertyInfo*)outData)[5].mPropertyDataType = kAudioServerPlugInCustomPropertyDataTypeCFPropertyList;
                 ((AudioServerPlugInCustomPropertyInfo*)outData)[5].mQualifierDataType = kAudioServerPlugInCustomPropertyDataTypeNone;
+            }
+            if(theNumberItemsToFetch > 6)
+            {
+                ((AudioServerPlugInCustomPropertyInfo*)outData)[6].mSelector = kAudioDeviceCustomPropertyAppOutputRoutes;
+                ((AudioServerPlugInCustomPropertyInfo*)outData)[6].mPropertyDataType = kAudioServerPlugInCustomPropertyDataTypeCFPropertyList;
+                ((AudioServerPlugInCustomPropertyInfo*)outData)[6].mQualifierDataType = kAudioServerPlugInCustomPropertyDataTypeNone;
             }
 
             outDataSize = theNumberItemsToFetch * sizeof(AudioServerPlugInCustomPropertyInfo);
@@ -976,6 +1014,15 @@ void	BGM_Device::Device_GetPropertyData(AudioObjectID inObjectID, pid_t inClient
                 ThrowIf(inDataSize < sizeof(CFArrayRef), CAException(kAudioHardwareBadPropertySizeError), "BGM_Device::Device_GetPropertyData: not enough space for the return value of kAudioDeviceCustomPropertyAppVolumes for the device");
                 CAMutex::Locker theStateLocker(mStateMutex);
                 *reinterpret_cast<CFArrayRef*>(outData) = mClients.CopyClientRelativeVolumesAsAppVolumes().GetCFArray();
+                outDataSize = sizeof(CFArrayRef);
+            }
+            break;
+
+        case kAudioDeviceCustomPropertyAppOutputRoutes:
+            {
+                ThrowIf(inDataSize < sizeof(CFArrayRef), CAException(kAudioHardwareBadPropertySizeError), "BGM_Device::Device_GetPropertyData: not enough space for the return value of kAudioDeviceCustomPropertyAppOutputRoutes for the device");
+                CACFArray theAppOutputRoutes(false);
+                *reinterpret_cast<CFArrayRef*>(outData) = theAppOutputRoutes.CopyCFArray();
                 outDataSize = sizeof(CFArrayRef);
             }
             break;
@@ -1067,6 +1114,65 @@ static void ValidateAppVolumesProperty(const CACFArray& inAppVolumes)
                     CAException(kAudioHardwareIllegalOperationError),
                     "BGM_Device::ValidateAppVolumesProperty: PanPosition out of range");
         }
+    }
+}
+
+// Validates inAppOutputRoutes for the kAudioDeviceCustomPropertyAppOutputRoutes property as
+// described in BGM_Types.h. Throws CAException(kAudioHardwareIllegalOperationError) if invalid.
+static void ValidateAppOutputRoutesProperty(const CACFArray& inAppOutputRoutes)
+{
+    UInt32 theCount = inAppOutputRoutes.GetNumberItems();
+
+    for(UInt32 i = 0; i < theCount; i++)
+    {
+        CFTypeRef theElement = nullptr;
+        bool didGetValue = inAppOutputRoutes.GetCFType(i, theElement);
+        ThrowIf(!didGetValue || theElement == nullptr,
+                CAException(kAudioHardwareIllegalOperationError),
+                "BGM_Device::ValidateAppOutputRoutesProperty: Could not get element from array");
+        ThrowIf(CFGetTypeID(theElement) != CFDictionaryGetTypeID(),
+                CAException(kAudioHardwareIllegalOperationError),
+                "BGM_Device::ValidateAppOutputRoutesProperty: Element is not a CFDictionary");
+
+        CACFDictionary theDict(static_cast<CFDictionaryRef>(theElement), false);
+
+        CFTypeRef thePIDValue = nullptr;
+        bool hasPID = theDict.GetCFType(CFSTR(kBGMAppOutputRoutesKey_ProcessID), thePIDValue);
+        if(hasPID && thePIDValue != nullptr)
+        {
+            ThrowIf(CFGetTypeID(thePIDValue) != CFNumberGetTypeID(),
+                    CAException(kAudioHardwareIllegalOperationError),
+                    "BGM_Device::ValidateAppOutputRoutesProperty: ProcessID is not a CFNumber");
+        }
+
+        CFTypeRef theBundleIDValue = nullptr;
+        bool hasBundleID = theDict.GetCFType(CFSTR(kBGMAppOutputRoutesKey_BundleID), theBundleIDValue);
+        if(hasBundleID && theBundleIDValue != nullptr)
+        {
+            ThrowIf(CFGetTypeID(theBundleIDValue) != CFStringGetTypeID(),
+                    CAException(kAudioHardwareIllegalOperationError),
+                    "BGM_Device::ValidateAppOutputRoutesProperty: BundleID is not a CFString");
+        }
+
+        ThrowIf(!hasPID && !hasBundleID,
+                CAException(kAudioHardwareIllegalOperationError),
+                "BGM_Device::ValidateAppOutputRoutesProperty: Neither ProcessID nor BundleID present");
+
+        CFTypeRef theRouteIDValue = nullptr;
+        bool hasRouteID = theDict.GetCFType(CFSTR(kBGMAppOutputRoutesKey_RouteID), theRouteIDValue);
+        ThrowIf(!hasRouteID || theRouteIDValue == nullptr,
+                CAException(kAudioHardwareIllegalOperationError),
+                "BGM_Device::ValidateAppOutputRoutesProperty: RouteID is missing");
+        ThrowIf(CFGetTypeID(theRouteIDValue) != CFNumberGetTypeID(),
+                CAException(kAudioHardwareIllegalOperationError),
+                "BGM_Device::ValidateAppOutputRoutesProperty: RouteID is not a CFNumber");
+
+        SInt32 theRouteID;
+        bool didGetRouteID = theDict.GetSInt32(CFSTR(kBGMAppOutputRoutesKey_RouteID), theRouteID);
+        ThrowIf(!didGetRouteID ||
+                (theRouteID != kBGMOutputRoute_Default && theRouteID != kBGMOutputRoute_Alternate),
+                CAException(kAudioHardwareIllegalOperationError),
+                "BGM_Device::ValidateAppOutputRoutesProperty: RouteID out of range");
     }
 }
 
@@ -1181,6 +1287,34 @@ void	BGM_Device::Device_SetPropertyData(AudioObjectID inObjectID, pid_t inClient
                     // Send notification
                     CADispatchQueue::GetGlobalSerialQueue().Dispatch(false,	^{
                         AudioObjectPropertyAddress theChangedProperties[] = { kBGMAppVolumesAddress };
+                        BGM_PlugIn::Host_PropertiesChanged(inObjectID, 1, theChangedProperties);
+                    });
+                }
+            }
+            break;
+
+        case kAudioDeviceCustomPropertyAppOutputRoutes:
+            {
+                ThrowIf(inDataSize < sizeof(CFArrayRef), CAException(kAudioHardwareBadPropertySizeError), "BGM_Device::Device_SetPropertyData: wrong size for the data for kAudioDeviceCustomPropertyAppOutputRoutes");
+
+                CFArrayRef arrayRef = *reinterpret_cast<const CFArrayRef*>(inData);
+
+                ThrowIfNULL(arrayRef, CAException(kAudioHardwareIllegalOperationError), "BGM_Device::Device_SetPropertyData: kAudioDeviceCustomPropertyAppOutputRoutes cannot be set to NULL");
+                ThrowIf(CFGetTypeID(arrayRef) != CFArrayGetTypeID(), CAException(kAudioHardwareIllegalOperationError), "BGM_Device::Device_SetPropertyData: CFType given for kAudioDeviceCustomPropertyAppOutputRoutes was not a CFArray");
+
+                CACFArray array(arrayRef, false);
+
+                ValidateAppOutputRoutesProperty(array);
+
+                bool propertyWasChanged = false;
+
+                CAMutex::Locker theStateLocker(mStateMutex);
+                propertyWasChanged = mClients.SetClientsOutputRoutes(array);
+
+                if(propertyWasChanged)
+                {
+                    CADispatchQueue::GetGlobalSerialQueue().Dispatch(false, ^{
+                        AudioObjectPropertyAddress theChangedProperties[] = { kBGMAppOutputRoutesAddress };
                         BGM_PlugIn::Host_PropertiesChanged(inObjectID, 1, theChangedProperties);
                     });
                 }
@@ -1361,8 +1495,10 @@ void	BGM_Device::GetZeroTimeStamp(Float64& outSampleTime, UInt64& outHostTime, U
     	}
     	
     	//	set the return values
-    	outSampleTime = mLoopbackTime.numberTimeStamps * kLoopbackRingBufferFrameSize;
-    	outHostTime = static_cast<UInt64>(mLoopbackTime.anchorHostTime + (static_cast<Float64>(mLoopbackTime.numberTimeStamps) * theHostTicksPerRingBuffer));
+    	outSampleTime = static_cast<Float64>(mLoopbackTime.numberTimeStamps) *
+                static_cast<Float64>(kLoopbackRingBufferFrameSize);
+    	outHostTime = static_cast<UInt64>(static_cast<Float64>(mLoopbackTime.anchorHostTime) +
+                (static_cast<Float64>(mLoopbackTime.numberTimeStamps) * theHostTicksPerRingBuffer));
         // TODO: I think we should increment outSeed whenever this device switches to/from having a wrapped engine
     	outSeed = 1;
     }
@@ -1421,7 +1557,7 @@ void	BGM_Device::BeginIOOperation(UInt32 inOperationID, UInt32 inIOBufferFrameSi
 
 void	BGM_Device::DoIOOperation(AudioObjectID inStreamObjectID, UInt32 inClientID, UInt32 inOperationID, UInt32 inIOBufferFrameSize, const AudioServerPlugInIOCycleInfo& inIOCycleInfo, void* ioMainBuffer, void* ioSecondaryBuffer)
 {
-    #pragma unused(inStreamObjectID, ioSecondaryBuffer)
+    #pragma unused(ioSecondaryBuffer)
     
 	switch(inOperationID)
 	{
@@ -1438,9 +1574,23 @@ void	BGM_Device::DoIOOperation(AudioObjectID inStreamObjectID, UInt32 inClientID
                 // If an IO operation misses its deadline, the host will log this message:
                 //     Audio IO Overload inputs: '<private>' outputs: '<private>' cause: 'Unknown'
                 //     prewarming: no recovering: no
-                ReadInputData(inIOBufferFrameSize,
-                              inIOCycleInfo.mInputTime.mSampleTime,
-                              ioMainBuffer);
+                if(inStreamObjectID == mAlternateRouteInputStream.GetObjectID())
+                {
+                    CopyRouteOutputData(kBGMOutputRoute_Alternate,
+                                        inIOBufferFrameSize,
+                                        ioMainBuffer);
+                }
+                else if(inStreamObjectID == mInputStream.GetObjectID() ||
+                        inStreamObjectID == mOutputStream.GetObjectID())
+                {
+                    ReadInputData(inIOBufferFrameSize,
+                                  inIOCycleInfo.mInputTime.mSampleTime,
+                                  ioMainBuffer);
+                }
+                else
+                {
+                    Throw(CAException(kAudioHardwareBadObjectError));
+                }
             }
 			break;
             
@@ -1456,6 +1606,19 @@ void	BGM_Device::DoIOOperation(AudioObjectID inStreamObjectID, UInt32 inClientID
 												 reinterpret_cast<const Float32*>(ioMainBuffer));
             }
             ApplyClientRelativeVolume(inClientID, inIOBufferFrameSize, ioMainBuffer);
+
+            {
+                UInt32 routeID = mClients.GetClientOutputRouteRT(inClientID);
+                if(routeID != kBGMOutputRoute_Default)
+                {
+                    CAMutex::Locker theIOLocker(mIOMutex);
+                    mRouteMixer.BeginCycle(inIOCycleInfo.mOutputTime.mSampleTime, inIOBufferFrameSize);
+                    mRouteMixer.AddClientAudio(routeID,
+                                               inIOBufferFrameSize,
+                                               reinterpret_cast<const Float32*>(ioMainBuffer));
+                    memset(ioMainBuffer, 0, inIOBufferFrameSize * sizeof(Float32) * 2);
+                }
+            }
             break;
 
         case kAudioServerPlugInIOOperationProcessMix:
@@ -1523,16 +1686,13 @@ void	BGM_Device::EndIOOperation(UInt32 inOperationID, UInt32 inIOBufferFrameSize
 void	BGM_Device::ReadInputData(UInt32 inIOBufferFrameSize, Float64 inSampleTime, void* outBuffer)
 {
     // Wrap the provided buffer in an AudioBufferList.
-    AudioBufferList abl = {
-        .mNumberBuffers = 1,
-        .mBuffers[0] = {
-            .mNumberChannels = 2,
-            // Each frame is 2 Float32 samples (one per channel). The number of frames * the number
-            // of bytes per frame = the size of outBuffer in bytes.
-            .mDataByteSize = static_cast<UInt32>(inIOBufferFrameSize * sizeof(Float32) * 2),
-            .mData = outBuffer
-        }
-    };
+    AudioBufferList abl = {};
+    abl.mNumberBuffers = 1;
+    abl.mBuffers[0].mNumberChannels = 2;
+    // Each frame is 2 Float32 samples (one per channel). The number of frames * the number
+    // of bytes per frame = the size of outBuffer in bytes.
+    abl.mBuffers[0].mDataByteSize = static_cast<UInt32>(inIOBufferFrameSize * sizeof(Float32) * 2);
+    abl.mBuffers[0].mData = outBuffer;
 
     // Copy the audio data from our ring buffer into the provided buffer.
     CARingBufferError err =
@@ -1562,16 +1722,13 @@ void	BGM_Device::ReadInputData(UInt32 inIOBufferFrameSize, Float64 inSampleTime,
 void	BGM_Device::WriteOutputData(UInt32 inIOBufferFrameSize, Float64 inSampleTime, const void* inBuffer)
 {
     // Wrap the provided buffer in an AudioBufferList.
-    AudioBufferList abl = {
-        .mNumberBuffers = 1,
-        .mBuffers[0] = {
-            .mNumberChannels = 2,
-            // Each frame is 2 Float32 samples (one per channel). The number of frames * the number
-            // of bytes per frame = the size of inBuffer in bytes.
-            .mDataByteSize = static_cast<UInt32>(inIOBufferFrameSize * sizeof(Float32) * 2),
-            .mData = const_cast<void *>(inBuffer)
-        }
-    };
+    AudioBufferList abl = {};
+    abl.mNumberBuffers = 1;
+    abl.mBuffers[0].mNumberChannels = 2;
+    // Each frame is 2 Float32 samples (one per channel). The number of frames * the number
+    // of bytes per frame = the size of inBuffer in bytes.
+    abl.mBuffers[0].mDataByteSize = static_cast<UInt32>(inIOBufferFrameSize * sizeof(Float32) * 2);
+    abl.mBuffers[0].mData = const_cast<void *>(inBuffer);
 
     // Copy the audio data from the provided buffer into our ring buffer.
     CARingBufferError err =
@@ -1584,6 +1741,20 @@ void	BGM_Device::WriteOutputData(UInt32 inIOBufferFrameSize, Float64 inSampleTim
     if (err != kCARingBufferError_OK && err != kCARingBufferError_CPUOverload)
     {
         Throw(CAException(err));
+    }
+}
+
+void    BGM_Device::CopyRouteOutputData(UInt32 inRouteID, UInt32 inIOBufferFrameSize, void* outBuffer) const
+{
+    if(inRouteID == kBGMOutputRoute_Alternate)
+    {
+        mRouteMixer.CopyRouteAudio(inRouteID,
+                                   inIOBufferFrameSize,
+                                   reinterpret_cast<Float32*>(outBuffer));
+    }
+    else
+    {
+        memset(outBuffer, 0, inIOBufferFrameSize * sizeof(Float32) * 2);
     }
 }
 
@@ -1732,6 +1903,10 @@ const BGM_Object&  BGM_Device::GetOwnedObjectByID(AudioObjectID inObjectID) cons
 	{
 		return mInputStream;
 	}
+    else if(inObjectID == mAlternateRouteInputStream.GetObjectID())
+    {
+        return mAlternateRouteInputStream;
+    }
 	else if(inObjectID == mOutputStream.GetObjectID())
 	{
 		return mOutputStream;
@@ -1753,7 +1928,17 @@ const BGM_Object&  BGM_Device::GetOwnedObjectByID(AudioObjectID inObjectID) cons
 
 UInt32	BGM_Device::GetNumberOfSubObjects() const
 {
-	return kNumberOfInputSubObjects + GetNumberOfOutputSubObjects();
+	return GetNumberOfInputStreams() + GetNumberOfOutputSubObjects();
+}
+
+UInt32  BGM_Device::GetNumberOfInputStreams() const
+{
+    return mAlternateRouteInputStream.GetObjectID() == kAudioObjectUnknown ? 1 : 2;
+}
+
+UInt32  BGM_Device::GetNumberOfStreams() const
+{
+    return GetNumberOfInputStreams() + kNumberOfOutputStreams;
 }
 
 UInt32	BGM_Device::GetNumberOfOutputSubObjects() const
@@ -1848,6 +2033,10 @@ void BGM_Device::SetSampleRate(Float64 inSampleRate, bool force)
 
         // Update the streams.
         mInputStream.SetSampleRate(inSampleRate);
+        if(mAlternateRouteInputStream.GetObjectID() != kAudioObjectUnknown)
+        {
+            mAlternateRouteInputStream.SetSampleRate(inSampleRate);
+        }
         mOutputStream.SetSampleRate(inSampleRate);
     }
     else
@@ -1858,7 +2047,9 @@ void BGM_Device::SetSampleRate(Float64 inSampleRate, bool force)
 
 bool    BGM_Device::IsStreamID(AudioObjectID inObjectID) const noexcept
 {
-    return (inObjectID == mInputStream.GetObjectID()) || (inObjectID == mOutputStream.GetObjectID());
+    return (inObjectID == mInputStream.GetObjectID()) ||
+           (inObjectID == mAlternateRouteInputStream.GetObjectID()) ||
+           (inObjectID == mOutputStream.GetObjectID());
 }
 
 #pragma mark Hardware Accessors
@@ -1908,7 +2099,7 @@ Float64	BGM_Device::_HW_GetSampleRate() const
             CAException(kAudioHardwareUnspecifiedError),
             "BGM_Device::_HW_GetSampleRate: No wrapped audio device");
 
-    return mWrappedAudioEngine->GetSampleRate();
+    return static_cast<Float64>(mWrappedAudioEngine->GetSampleRate());
 }
 
 kern_return_t	BGM_Device::_HW_SetSampleRate(Float64 inNewSampleRate)
@@ -1985,4 +2176,3 @@ void	BGM_Device::AbortConfigChange(UInt64 inChangeAction, void* inChangeInfo)
 	
 	//	this device doesn't need to do anything special if a change request gets aborted
 }
-

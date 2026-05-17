@@ -562,39 +562,46 @@ void	BGM_Device::Device_GetPropertyData(AudioObjectID inObjectID, pid_t inClient
                             theNumberItemsToFetch = GetNumberOfSubObjects();
                         }
 
-                        //	fill out the list with as many objects as requested, which is everything
-                        if(theNumberItemsToFetch > 0)
+                        UInt32 theOutputIndex = 0;
+                        AudioObjectID* theReturnedObjects =
+                                reinterpret_cast<AudioObjectID*>(outData);
+
+                        if(theOutputIndex < theNumberItemsToFetch)
                         {
-                            reinterpret_cast<AudioObjectID*>(outData)[0] = mInputStream.GetObjectID();
+                            theReturnedObjects[theOutputIndex++] = mInputStream.GetObjectID();
                         }
 
-                        if(theNumberItemsToFetch > 1)
+                        if(theOutputIndex < theNumberItemsToFetch &&
+                           mAlternateRouteInputStream.GetObjectID() != kAudioObjectUnknown)
                         {
-                            reinterpret_cast<AudioObjectID*>(outData)[1] = mAlternateRouteInputStream.GetObjectID();
+                            theReturnedObjects[theOutputIndex++] =
+                                    mAlternateRouteInputStream.GetObjectID();
                         }
 
-                        if(theNumberItemsToFetch > 2)
+                        if(theOutputIndex < theNumberItemsToFetch)
                         {
-                            reinterpret_cast<AudioObjectID*>(outData)[2] = mOutputStream.GetObjectID();
+                            theReturnedObjects[theOutputIndex++] = mOutputStream.GetObjectID();
                         }
 
                         // If at least one of the controls is enabled, and there's room, return one.
-						if(theNumberItemsToFetch > 3)
+						if(theOutputIndex < theNumberItemsToFetch)
 						{
 							if(mVolumeControl.IsActive())
 							{
-								reinterpret_cast<AudioObjectID*>(outData)[3] = mVolumeControl.GetObjectID();
+								theReturnedObjects[theOutputIndex++] = mVolumeControl.GetObjectID();
 							}
 							else if(mMuteControl.IsActive())
 							{
-								reinterpret_cast<AudioObjectID*>(outData)[3] = mMuteControl.GetObjectID();
+								theReturnedObjects[theOutputIndex++] = mMuteControl.GetObjectID();
 							}
 						}
 
 						// If both controls are enabled, and there's room, return the mute control as well.
-                        if(theNumberItemsToFetch > 4 && mVolumeControl.IsActive() && mMuteControl.IsActive())
+                        if(theOutputIndex < theNumberItemsToFetch &&
+                           mVolumeControl.IsActive() &&
+                           mMuteControl.IsActive())
                         {
-							reinterpret_cast<AudioObjectID*>(outData)[4] = mMuteControl.GetObjectID();
+							theReturnedObjects[theOutputIndex++] = mMuteControl.GetObjectID();
                         }
                     }
 					break;
@@ -720,18 +727,25 @@ void	BGM_Device::Device_GetPropertyData(AudioObjectID inObjectID, pid_t inClient
 						theNumberItemsToFetch = GetNumberOfStreams();
 					}
 					
-					//	fill out the list with as many objects as requested
-					if(theNumberItemsToFetch > 0)
-					{
-						reinterpret_cast<AudioObjectID*>(outData)[0] = mInputStream.GetObjectID();
-					}
-					if(theNumberItemsToFetch > 1)
-					{
-						reinterpret_cast<AudioObjectID*>(outData)[1] = mAlternateRouteInputStream.GetObjectID();
-					}
-                    if(theNumberItemsToFetch > 2)
                     {
-                        reinterpret_cast<AudioObjectID*>(outData)[2] = mOutputStream.GetObjectID();
+                        UInt32 theOutputIndex = 0;
+                        AudioObjectID* theReturnedStreams =
+                                reinterpret_cast<AudioObjectID*>(outData);
+
+                        if(theOutputIndex < theNumberItemsToFetch)
+                        {
+                            theReturnedStreams[theOutputIndex++] = mInputStream.GetObjectID();
+                        }
+                        if(theOutputIndex < theNumberItemsToFetch &&
+                           mAlternateRouteInputStream.GetObjectID() != kAudioObjectUnknown)
+                        {
+                            theReturnedStreams[theOutputIndex++] =
+                                    mAlternateRouteInputStream.GetObjectID();
+                        }
+                        if(theOutputIndex < theNumberItemsToFetch)
+                        {
+                            theReturnedStreams[theOutputIndex++] = mOutputStream.GetObjectID();
+                        }
                     }
 					break;
 					

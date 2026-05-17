@@ -108,6 +108,7 @@ static BGM_Object& BGM_LookUpOwnerObject(AudioObjectID inObjectID)
             
         case kObjectID_Device:
         case kObjectID_Stream_Input:
+        case kObjectID_Stream_Input_AlternateRoute:
         case kObjectID_Stream_Output:
         case kObjectID_Volume_Output_Master:
         case kObjectID_Mute_Output_Master:
@@ -970,4 +971,3 @@ static OSStatus	BGM_EndIOOperation(AudioServerPlugInDriverRef inDriver,
 	
 	return theAnswer;
 }
-

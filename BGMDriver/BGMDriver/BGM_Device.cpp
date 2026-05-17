@@ -629,34 +629,39 @@ void	BGM_Device::Device_GetPropertyData(AudioObjectID inObjectID, pid_t inClient
                     {
                         CAMutex::Locker theStateLocker(mStateMutex);
 
-                        if(theNumberItemsToFetch > GetNumberOfOutputControls())
+                        if(theNumberItemsToFetch > GetNumberOfOutputSubObjects())
                         {
-                            theNumberItemsToFetch = GetNumberOfOutputControls();
+                            theNumberItemsToFetch = GetNumberOfOutputSubObjects();
                         }
 
-                        //	fill out the list with the right objects
-                        if(theNumberItemsToFetch > 0)
+                        UInt32 theOutputIndex = 0;
+                        AudioObjectID* theReturnedObjects =
+                                reinterpret_cast<AudioObjectID*>(outData);
+
+                        if(theOutputIndex < theNumberItemsToFetch)
                         {
-                            reinterpret_cast<AudioObjectID*>(outData)[0] = mOutputStream.GetObjectID();
+                            theReturnedObjects[theOutputIndex++] = mOutputStream.GetObjectID();
                         }
 
 						// If at least one of the controls is enabled, and there's room, return one.
-						if(theNumberItemsToFetch > 1)
+						if(theOutputIndex < theNumberItemsToFetch)
 						{
 							if(mVolumeControl.IsActive())
 							{
-								reinterpret_cast<AudioObjectID*>(outData)[1] = mVolumeControl.GetObjectID();
+								theReturnedObjects[theOutputIndex++] = mVolumeControl.GetObjectID();
 							}
 							else if(mMuteControl.IsActive())
 							{
-								reinterpret_cast<AudioObjectID*>(outData)[1] = mMuteControl.GetObjectID();
+								theReturnedObjects[theOutputIndex++] = mMuteControl.GetObjectID();
 							}
 						}
 
 						// If both controls are enabled, and there's room, return the mute control as well.
-						if(theNumberItemsToFetch > 2 && mVolumeControl.IsActive() && mMuteControl.IsActive())
+						if(theOutputIndex < theNumberItemsToFetch &&
+                           mVolumeControl.IsActive() &&
+                           mMuteControl.IsActive())
 						{
-							reinterpret_cast<AudioObjectID*>(outData)[2] = mMuteControl.GetObjectID();
+							theReturnedObjects[theOutputIndex++] = mMuteControl.GetObjectID();
 						}
                     }
 					break;

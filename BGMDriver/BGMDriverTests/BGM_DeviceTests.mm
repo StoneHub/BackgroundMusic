@@ -377,6 +377,37 @@ TestBGM_Device::TestBGM_Device()
     XCTAssertEqual(streams[1], kObjectID_Stream_Input_AlternateRoute);
 }
 
+- (void)testOutputOwnedObjectsIncludeOutputStreamAndControls {
+    AudioObjectPropertyAddress outputOwnedObjectsAddress = {
+        kAudioObjectPropertyOwnedObjects,
+        kAudioObjectPropertyScopeOutput,
+        kAudioObjectPropertyElementMaster
+    };
+
+    UInt32 dataSize = testDevice->GetPropertyDataSize(kObjectID_Device,
+                                                      0,
+                                                      outputOwnedObjectsAddress,
+                                                      0,
+                                                      nullptr);
+    XCTAssertEqual(dataSize, 3 * sizeof(AudioObjectID));
+
+    AudioObjectID objects[3] = {};
+    UInt32 outDataSize = 0;
+    testDevice->GetPropertyData(kObjectID_Device,
+                                0,
+                                outputOwnedObjectsAddress,
+                                0,
+                                nullptr,
+                                sizeof(objects),
+                                outDataSize,
+                                objects);
+
+    XCTAssertEqual(outDataSize, 3 * sizeof(AudioObjectID));
+    XCTAssertEqual(objects[0], kObjectID_Stream_Output);
+    XCTAssertEqual(objects[1], kObjectID_Volume_Output_Master);
+    XCTAssertEqual(objects[2], kObjectID_Mute_Output_Master);
+}
+
 // TODO: Performance tests?
 - (void) testPerformanceExample {
     // This is an example of a performance test case.

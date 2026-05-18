@@ -60,7 +60,7 @@ TestBGM_Device::TestBGM_Device()
                CFSTR(kBGMDeviceUID),
                CFSTR(kBGMDeviceModelUID),
                kObjectID_Stream_Input,
-               kObjectID_Stream_Input_AlternateRoute,
+               kAudioObjectUnknown,
                kObjectID_Stream_Output,
                kObjectID_Volume_Output_Master,
                kObjectID_Mute_Output_Master)
@@ -349,7 +349,7 @@ TestBGM_Device::TestBGM_Device()
     XCTAssertEqual(alternateOutput[3], 0.5f);
 }
 
-- (void)testInputStreamsIncludeAlternateRoute {
+- (void)testInputStreamsExposeOnlyDefaultLoopbackStream {
     UInt32 dataSize = testDevice->GetPropertyDataSize(kObjectID_Device,
                                                       0,
                                                       { kAudioDevicePropertyStreams,
@@ -357,9 +357,9 @@ TestBGM_Device::TestBGM_Device()
                                                         kAudioObjectPropertyElementMaster },
                                                       0,
                                                       nullptr);
-    XCTAssertEqual(dataSize, 2 * sizeof(AudioObjectID));
+    XCTAssertEqual(dataSize, sizeof(AudioObjectID));
 
-    AudioObjectID streams[2] = {};
+    AudioObjectID streams[1] = {};
     UInt32 outDataSize = 0;
     testDevice->GetPropertyData(kObjectID_Device,
                                 0,
@@ -372,9 +372,8 @@ TestBGM_Device::TestBGM_Device()
                                 outDataSize,
                                 streams);
 
-    XCTAssertEqual(outDataSize, 2 * sizeof(AudioObjectID));
+    XCTAssertEqual(outDataSize, sizeof(AudioObjectID));
     XCTAssertEqual(streams[0], kObjectID_Stream_Input);
-    XCTAssertEqual(streams[1], kObjectID_Stream_Input_AlternateRoute);
 }
 
 - (void)testOutputOwnedObjectsIncludeOutputStreamAndControls {

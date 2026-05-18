@@ -78,10 +78,10 @@ void	BGM_Device::StaticInitializer()
         // that appears in System Preferences as "Background Music".
         sInstance = new BGM_Device(kObjectID_Device,
                                    CFSTR(kDeviceName),
-								   CFSTR(kBGMDeviceUID),
+                                   CFSTR(kBGMDeviceUID),
                                    CFSTR(kBGMDeviceModelUID),
                                    kObjectID_Stream_Input,
-                                   kObjectID_Stream_Input_AlternateRoute,
+                                   kAudioObjectUnknown,
                                    kObjectID_Stream_Output,
 								   kObjectID_Volume_Output_Master,
 								   kObjectID_Mute_Output_Master);

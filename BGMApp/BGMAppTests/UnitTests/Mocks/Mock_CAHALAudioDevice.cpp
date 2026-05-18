@@ -354,6 +354,15 @@ void	CAHALAudioDevice::GetIOProcStreamUsage(AudioDeviceIOProcID inIOProcID, bool
 
 void	CAHALAudioDevice::SetIOProcStreamUsage(AudioDeviceIOProcID inIOProcID, bool inIsInput, const bool* inStreamUsage)
 {
+    std::shared_ptr<MockAudioDevice> device = MockAudioObjects::GetAudioDevice(GetObjectID());
+    const std::vector<AudioObjectID>& streams = inIsInput ? device->mInputStreams : device->mOutputStreams;
+    std::vector<bool>& usage = inIsInput ? device->mLastSetInputStreamUsage : device->mLastSetOutputStreamUsage;
+
+    usage.clear();
+    for(UInt32 streamIndex = 0; streamIndex < streams.size(); streamIndex++)
+    {
+        usage.push_back(inStreamUsage[streamIndex]);
+    }
 }
 
 Float32	CAHALAudioDevice::GetIOCycleUsage() const

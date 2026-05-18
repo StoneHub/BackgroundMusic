@@ -45,6 +45,31 @@
 // went wrong. If that happens, we try to stop them from a non-IO thread and continue anyway. 
 static const UInt32 kStopIOProcTimeoutInIOCycles = 600;
 
+static AudioObjectID ResolveInputStreamObjectID(AudioObjectID inRequestedStreamObjectID,
+                                                const std::vector<AudioObjectID>& inInputStreams)
+{
+    auto exactMatch = std::find(inInputStreams.begin(), inInputStreams.end(), inRequestedStreamObjectID);
+    if(exactMatch != inInputStreams.end())
+    {
+        return inRequestedStreamObjectID;
+    }
+
+    // AudioServerPlugIn object IDs are not the same IDs CoreAudio clients see. Route by stream
+    // position when the driver-side constants have been remapped by the HAL.
+    if(inRequestedStreamObjectID == kObjectID_Stream_Input_AlternateRoute)
+    {
+        return inInputStreams.size() > 1 ? inInputStreams[1] : kAudioObjectUnknown;
+    }
+
+    if(inRequestedStreamObjectID == kObjectID_Stream_Input ||
+       inRequestedStreamObjectID == kObjectID_Stream_Input_UI_Sounds)
+    {
+        return inInputStreams.empty() ? kAudioObjectUnknown : inInputStreams[0];
+    }
+
+    return kAudioObjectUnknown;
+}
+
 #pragma mark Construction/Destruction
 
 BGMPlayThrough::BGMPlayThrough(BGMAudioDevice inInputDevice, BGMAudioDevice inOutputDevice)
@@ -296,11 +321,13 @@ void    BGMPlayThrough::CreateIOProcIDs()
             {
                 std::vector<AudioObjectID> inputStreams(numberInputStreams);
                 mInputDevice.GetStreams(true, numberInputStreams, inputStreams.data());
+                AudioObjectID inputStreamObjectID =
+                        ResolveInputStreamObjectID(mInputStreamObjectID, inputStreams);
 
                 std::unique_ptr<bool[]> streamUsage(new bool[numberInputStreams]);
                 for(UInt32 streamIndex = 0; streamIndex < numberInputStreams; streamIndex++)
                 {
-                    streamUsage[streamIndex] = inputStreams[streamIndex] == mInputStreamObjectID;
+                    streamUsage[streamIndex] = inputStreams[streamIndex] == inputStreamObjectID;
                 }
 
                 mInputDevice.SetIOProcStreamUsage(mInputDeviceIOProcID, true, streamUsage.get());

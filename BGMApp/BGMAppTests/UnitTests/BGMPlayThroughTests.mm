@@ -104,6 +104,39 @@
     XCTAssert(mockInputDevice->mPropertiesWithListeners.empty());
 }
 
+- (void) testActivateMapsDefaultRouteToFirstHALInputStream {
+    mockInputDevice->mInputStreams = { 501, 502 };
+
+    BGMPlayThrough playThrough(inputDevice, outputDevice);
+    playThrough.SetInputStreamObjectID(kObjectID_Stream_Input);
+    playThrough.Activate();
+
+    std::vector<bool> expectedUsage { true, false };
+    XCTAssertEqual(expectedUsage, mockInputDevice->mLastSetInputStreamUsage);
+}
+
+- (void) testActivateMapsAlternateRouteToSecondHALInputStream {
+    mockInputDevice->mInputStreams = { 501, 502 };
+
+    BGMPlayThrough playThrough(inputDevice, outputDevice);
+    playThrough.SetInputStreamObjectID(kObjectID_Stream_Input_AlternateRoute);
+    playThrough.Activate();
+
+    std::vector<bool> expectedUsage { false, true };
+    XCTAssertEqual(expectedUsage, mockInputDevice->mLastSetInputStreamUsage);
+}
+
+- (void) testActivateMapsUISoundsRouteToOnlyHALInputStream {
+    mockInputDevice->mInputStreams = { 701 };
+
+    BGMPlayThrough playThrough(inputDevice, outputDevice);
+    playThrough.SetInputStreamObjectID(kObjectID_Stream_Input_UI_Sounds);
+    playThrough.Activate();
+
+    std::vector<bool> expectedUsage { true };
+    XCTAssertEqual(expectedUsage, mockInputDevice->mLastSetInputStreamUsage);
+}
+
 - (void) testRoutePlayThroughManagerKeepsRouteOutputDevicesSeparate {
     std::shared_ptr<MockAudioDevice> mockOutputDeviceB =
             MockAudioObjects::CreateMockDevice("Mock Output Device B");

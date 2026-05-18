@@ -66,6 +66,8 @@ public:
     UInt32 mIOBufferSize;
     std::vector<AudioObjectID> mInputStreams;
     std::vector<AudioObjectID> mOutputStreams;
+    std::vector<bool> mLastSetInputStreamUsage;
+    std::vector<bool> mLastSetOutputStreamUsage;
 
 private:
     CACFString mPlayerBundleID { "" };

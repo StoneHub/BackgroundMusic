@@ -38,6 +38,7 @@
 
 static float const     kSlidersSnapWithin          = 5;
 static CGFloat const   kAppVolumeViewInitialHeight = 20;
+static CGFloat const   kOutputRouteRowHeight       = 30;
 static NSString* const kMoreAppsMenuTitle          = @"More Apps";
 
 @implementation BGMAppVolumes {
@@ -61,7 +62,7 @@ static NSString* const kMoreAppsMenuTitle          = @"More Apps";
         bgmMenu = inMenu;
         moreAppsMenu = [[NSMenu alloc] initWithTitle:kMoreAppsMenuTitle];
         appVolumeView = inView;
-        appVolumeViewFullHeight = appVolumeView.frame.size.height;
+        appVolumeViewFullHeight = appVolumeView.frame.size.height + kOutputRouteRowHeight;
         numMenuItems = 0;
 
         // Add the More Apps menu to the main menu.
@@ -91,6 +92,12 @@ static NSString* const kMoreAppsMenuTitle          = @"More Apps";
                    initialPan:(int)pan {
     NSMenuItem* appVolItem = [self createBlankAppVolumeMenuItem];
 
+    BGMAVM_OutputRoutePopup* outputRoutePopup =
+            [[BGMAVM_OutputRoutePopup alloc] initWithFrame:NSMakeRect(44, 5, 193, 22)
+                                                 pullsDown:NO];
+    outputRoutePopup.autoresizingMask = NSViewMinYMargin;
+    [appVolItem.view addSubview:outputRoutePopup];
+
     // Look through the menu item's subviews for the ones we want to set up
     for (NSView* subview in appVolItem.view.subviews) {
         if ([subview conformsToProtocol:@protocol(BGMAppVolumeMenuItemSubview)]) {
@@ -103,16 +110,6 @@ static NSString* const kMoreAppsMenuTitle          = @"More Apps";
 
     // Store the NSRunningApplication object with the menu item so when the app closes we can find the item to remove it
     appVolItem.representedObject = app;
-
-    BGMAVM_OutputRoutePopup* outputRoutePopup =
-            [[BGMAVM_OutputRoutePopup alloc] initWithFrame:NSMakeRect(134, -42, 188, 26)
-                                                 pullsDown:NO];
-    [outputRoutePopup setUpWithApp:app
-                            context:self
-                         controller:controller
-                           menuItem:appVolItem];
-    outputRoutePopup.hidden = YES;
-    [appVolItem.view addSubview:outputRoutePopup];
 
     // Set the slider to the volume for this app if we got one from the driver
     [self setVolumeOfMenuItem:appVolItem relativeVolume:volume panPosition:pan];
@@ -216,6 +213,7 @@ static NSString* const kMoreAppsMenuTitle          = @"More Apps";
     
     menuItem.view = appVolumeView;
     menuItem = [menuItem copy];  // So we can modify a copy of the view, rather than the template itself.
+    menuItem.view.frameSize = NSMakeSize(menuItem.view.frame.size.width, appVolumeViewFullHeight);
     
     return menuItem;
 }

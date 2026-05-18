@@ -25,6 +25,25 @@ Revised next milestone:
 3. Add an app test proving selecting an alternate output starts route 1 only when that route endpoint exists; otherwise the UI must leave the app on default output.
 4. Only after those tests pass, install manually and verify Spotify-to-secondary-output while browser/system audio remains on default output.
 
+## Runtime Checkpoint: 2026-05-17 Per-App Selector Still Does Not Route Audio
+
+Manual testing reached this state:
+
+- The installed app is running and the main Background Music output path can play system audio.
+- The global BGM output selector can switch to a Bluetooth output device successfully.
+- The per-app output selector is visible and selectable after commits `5470f39` and `6951080`.
+- Selecting a secondary output device for Spotify does not actually move Spotify audio to that selected device.
+
+Current known issue:
+
+The UI and persistence path are no longer the primary blocker. The next milestone must trace the runtime route-application path from the selector action through `BGMAppVolumesController::setOutputDeviceID`, the custom route property sent to the driver, the client route assignment in the driver, and the alternate route playthrough. The likely failure is that either Spotify's active HAL client is not being assigned route `1`, or route `1` audio is not being copied into the separate alternate route endpoint/playthrough despite the output device being selected.
+
+Do not mark issue 661 usable until manual testing proves:
+
+1. Spotify selected in the per-app output selector plays on the selected secondary device.
+2. Unselected apps continue through the default BGM/system output path.
+3. Returning Spotify to "Default Output" restores normal mixed output.
+
 ---
 
 ## Scope And Constraints

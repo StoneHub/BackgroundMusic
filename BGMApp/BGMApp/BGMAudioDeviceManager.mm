@@ -230,6 +230,18 @@
             }
         }
 
+        if (!error) {
+            try {
+                [routePlayThroughManager startRoute:routeID];
+            } catch (const CAException& e) {
+                error = [NSError errorWithDomain:@kBGMAppBundleID code:e.GetError() userInfo:nil];
+            } catch (...) {
+                error = [NSError errorWithDomain:@kBGMAppBundleID
+                                            code:kAudioHardwareUnspecifiedError
+                                        userInfo:nil];
+            }
+        }
+
         return error;
     }
 

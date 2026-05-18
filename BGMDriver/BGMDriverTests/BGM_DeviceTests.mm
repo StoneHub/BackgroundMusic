@@ -22,6 +22,8 @@
 
 // Unit Include
 #include "BGM_Device.h"
+#include "BGM_PlugIn.h"
+#include "BGM_RouteDevice.h"
 
 // Local Includes
 #include "BGM_TestUtils.h"
@@ -374,6 +376,85 @@ TestBGM_Device::TestBGM_Device()
 
     XCTAssertEqual(outDataSize, sizeof(AudioObjectID));
     XCTAssertEqual(streams[0], kObjectID_Stream_Input);
+}
+
+- (void)testAlternateRouteEndpointIsSeparateInputDevice {
+    BGM_RouteDevice& routeDevice = BGM_RouteDevice::GetInstance();
+    routeDevice.Activate();
+
+    UInt32 mainDataSize = testDevice->GetPropertyDataSize(kObjectID_Device,
+                                                          0,
+                                                          { kAudioDevicePropertyStreams,
+                                                            kAudioObjectPropertyScopeInput,
+                                                            kAudioObjectPropertyElementMaster },
+                                                          0,
+                                                          nullptr);
+    XCTAssertEqual(mainDataSize, sizeof(AudioObjectID));
+
+    UInt32 routeDataSize = routeDevice.GetPropertyDataSize(kObjectID_Device_AlternateRoute,
+                                                           0,
+                                                           { kAudioDevicePropertyStreams,
+                                                             kAudioObjectPropertyScopeInput,
+                                                             kAudioObjectPropertyElementMaster },
+                                                           0,
+                                                           nullptr);
+    XCTAssertEqual(routeDataSize, sizeof(AudioObjectID));
+
+    AudioObjectID routeStreams[1] = {};
+    UInt32 routeOutDataSize = 0;
+    routeDevice.GetPropertyData(kObjectID_Device_AlternateRoute,
+                                0,
+                                { kAudioDevicePropertyStreams,
+                                  kAudioObjectPropertyScopeInput,
+                                  kAudioObjectPropertyElementMaster },
+                                0,
+                                nullptr,
+                                sizeof(routeStreams),
+                                routeOutDataSize,
+                                routeStreams);
+
+    XCTAssertEqual(routeOutDataSize, sizeof(AudioObjectID));
+    XCTAssertEqual(routeStreams[0], kObjectID_Stream_Input_AlternateRoute);
+}
+
+- (void)testPluginListsAndTranslatesAlternateRouteEndpoint {
+    BGM_PlugIn& plugin = BGM_PlugIn::GetInstance();
+    BGM_RouteDevice::GetInstance().Activate();
+
+    AudioObjectID devices[3] = {};
+    UInt32 outDataSize = 0;
+    plugin.GetPropertyData(kObjectID_PlugIn,
+                           0,
+                           { kAudioPlugInPropertyDeviceList,
+                             kAudioObjectPropertyScopeGlobal,
+                             kAudioObjectPropertyElementMaster },
+                           0,
+                           nullptr,
+                           sizeof(devices),
+                           outDataSize,
+                           devices);
+
+    XCTAssertEqual(outDataSize, 3 * sizeof(AudioObjectID));
+    XCTAssertEqual(devices[0], kObjectID_Device);
+    XCTAssertEqual(devices[1], kObjectID_Device_UI_Sounds);
+    XCTAssertEqual(devices[2], kObjectID_Device_AlternateRoute);
+
+    CFStringRef routeUID = CFSTR(kBGMDeviceUID_AlternateRoute);
+    AudioObjectID translatedID = kAudioObjectUnknown;
+    outDataSize = 0;
+    plugin.GetPropertyData(kObjectID_PlugIn,
+                           0,
+                           { kAudioPlugInPropertyTranslateUIDToDevice,
+                             kAudioObjectPropertyScopeGlobal,
+                             kAudioObjectPropertyElementMaster },
+                           sizeof(routeUID),
+                           &routeUID,
+                           sizeof(translatedID),
+                           outDataSize,
+                           &translatedID);
+
+    XCTAssertEqual(outDataSize, sizeof(AudioObjectID));
+    XCTAssertEqual(translatedID, kObjectID_Device_AlternateRoute);
 }
 
 - (void)testOutputOwnedObjectsIncludeOutputStreamAndControls {

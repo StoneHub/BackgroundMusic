@@ -30,6 +30,7 @@
 //  Local Includes
 #include "BGM_Device.h"
 #include "BGM_NullDevice.h"
+#include "BGM_RouteDevice.h"
 
 //  PublicUtility Includes
 #include "CAException.h"
@@ -141,8 +142,8 @@ UInt32	BGM_PlugIn::GetPropertyDataSize(AudioObjectID inObjectID, pid_t inClientP
 		case kAudioObjectPropertyOwnedObjects:
 		case kAudioPlugInPropertyDeviceList:
             // The plug-in owns the main BGM_Device, the instance of BGM_Device that handles UI
-            // sounds and, if it's enabled, the null device.
-            theAnswer = (BGM_NullDevice::GetInstance().IsActive() ? 3 : 2) * sizeof(AudioObjectID);
+            // sounds, the alternate route input device and, if it's enabled, the null device.
+            theAnswer = (BGM_NullDevice::GetInstance().IsActive() ? 4 : 3) * sizeof(AudioObjectID);
 			break;
 			
 		case kAudioPlugInPropertyTranslateUIDToDevice:
@@ -183,25 +184,36 @@ void	BGM_PlugIn::GetPropertyData(AudioObjectID inObjectID, pid_t inClientPID, co
 		case kAudioPlugInPropertyDeviceList:
             {
     			AudioObjectID* theReturnedDeviceList = reinterpret_cast<AudioObjectID*>(outData);
-                if(inDataSize >= 3 * sizeof(AudioObjectID))
+                if(inDataSize >= 4 * sizeof(AudioObjectID))
                 {
                     if(BGM_NullDevice::GetInstance().IsActive())
                     {
                         theReturnedDeviceList[0] = kObjectID_Device;
                         theReturnedDeviceList[1] = kObjectID_Device_UI_Sounds;
-                        theReturnedDeviceList[2] = kObjectID_Device_Null;
+                        theReturnedDeviceList[2] = kObjectID_Device_AlternateRoute;
+                        theReturnedDeviceList[3] = kObjectID_Device_Null;
                         
                         //	say how much we returned
-                        outDataSize = 3 * sizeof(AudioObjectID);
+                        outDataSize = 4 * sizeof(AudioObjectID);
                     }
                     else
                     {
                         theReturnedDeviceList[0] = kObjectID_Device;
                         theReturnedDeviceList[1] = kObjectID_Device_UI_Sounds;
+                        theReturnedDeviceList[2] = kObjectID_Device_AlternateRoute;
 
                         //	say how much we returned
-                        outDataSize = 2 * sizeof(AudioObjectID);
+                        outDataSize = 3 * sizeof(AudioObjectID);
                     }
+                }
+                else if(inDataSize >= 3 * sizeof(AudioObjectID))
+                {
+                    theReturnedDeviceList[0] = kObjectID_Device;
+                    theReturnedDeviceList[1] = kObjectID_Device_UI_Sounds;
+                    theReturnedDeviceList[2] = kObjectID_Device_AlternateRoute;
+
+                    //	say how much we returned
+                    outDataSize = 3 * sizeof(AudioObjectID);
                 }
                 else if(inDataSize >= 2 * sizeof(AudioObjectID))
                 {
@@ -252,6 +264,12 @@ void	BGM_PlugIn::GetPropertyData(AudioObjectID inObjectID, pid_t inClientPID, co
                     DebugMsg("BGM_PlugIn::GetPropertyData: Returning null device for "
                              "kAudioPlugInPropertyTranslateUIDToDevice");
                     *outID = kObjectID_Device_Null;
+                }
+                else if(CFEqual(theUID, BGM_RouteDevice::GetInstance().CopyDeviceUID()))
+                {
+                    DebugMsg("BGM_PlugIn::GetPropertyData: Returning alternate route device for "
+                             "kAudioPlugInPropertyTranslateUIDToDevice");
+                    *outID = kObjectID_Device_AlternateRoute;
                 }
                 else
                 {
@@ -367,4 +385,3 @@ void	BGM_PlugIn::SetPropertyData(AudioObjectID inObjectID, pid_t inClientPID, co
 			break;
 	};
 }
-

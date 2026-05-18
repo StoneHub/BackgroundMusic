@@ -18,6 +18,7 @@
 #pragma clang assume_nonnull begin
 
 @interface BGMRoutePlayThroughManager ()
+- (BGMAudioDevice) inputDeviceForRoute:(UInt32)routeID;
 - (AudioObjectID) inputStreamObjectIDForRoute:(UInt32)routeID;
 @end
 
@@ -40,19 +41,20 @@
     }
 
     try {
+        BGMAudioDevice inputDevice = [self inputDeviceForRoute:routeID];
         BGMAudioDevice outputDevice(deviceID);
         AudioObjectID inputStreamObjectID = [self inputStreamObjectIDForRoute:routeID];
 
         auto playThrough = playThroughs.find(routeID);
         if (playThrough == playThroughs.end()) {
             std::unique_ptr<BGMPlayThrough> newPlayThrough(
-                    new BGMPlayThrough(*bgmDevice, outputDevice));
+                    new BGMPlayThrough(inputDevice, outputDevice));
             newPlayThrough->SetInputStreamObjectID(inputStreamObjectID);
             newPlayThrough->Activate();
             playThroughs[routeID] = std::move(newPlayThrough);
         } else {
             playThrough->second->Deactivate();
-            playThrough->second->SetDevices(bgmDevice, &outputDevice);
+            playThrough->second->SetDevices(&inputDevice, &outputDevice);
             playThrough->second->SetInputStreamObjectID(inputStreamObjectID);
             playThrough->second->Activate();
         }
@@ -102,6 +104,12 @@
 - (AudioObjectID) outputDeviceIDForRoute:(UInt32)routeID {
     auto outputDevice = outputDevicesByRoute.find(routeID);
     return outputDevice == outputDevicesByRoute.end() ? kAudioObjectUnknown : outputDevice->second;
+}
+
+- (BGMAudioDevice) inputDeviceForRoute:(UInt32)routeID {
+    return routeID == kBGMOutputRoute_Alternate
+            ? BGMAudioDevice(CFSTR(kBGMDeviceUID_AlternateRoute))
+            : *bgmDevice;
 }
 
 - (AudioObjectID) inputStreamObjectIDForRoute:(UInt32)routeID {

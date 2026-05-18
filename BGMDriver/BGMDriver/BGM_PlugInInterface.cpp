@@ -37,6 +37,7 @@
 #include "BGM_PlugIn.h"
 #include "BGM_Device.h"
 #include "BGM_NullDevice.h"
+#include "BGM_RouteDevice.h"
 
 
 #pragma mark COM Prototypes
@@ -108,11 +109,14 @@ static BGM_Object& BGM_LookUpOwnerObject(AudioObjectID inObjectID)
             
         case kObjectID_Device:
         case kObjectID_Stream_Input:
-        case kObjectID_Stream_Input_AlternateRoute:
         case kObjectID_Stream_Output:
         case kObjectID_Volume_Output_Master:
         case kObjectID_Mute_Output_Master:
             return BGM_Device::GetInstance();
+
+        case kObjectID_Device_AlternateRoute:
+        case kObjectID_Stream_Input_AlternateRoute:
+            return BGM_RouteDevice::GetInstance();
 
         case kObjectID_Device_UI_Sounds:
         case kObjectID_Stream_Input_UI_Sounds:
@@ -138,6 +142,9 @@ static BGM_AbstractDevice& BGM_LookUpDevice(AudioObjectID inObjectID)
 
         case kObjectID_Device_UI_Sounds:
             return BGM_Device::GetUISoundsInstance();
+
+        case kObjectID_Device_AlternateRoute:
+            return BGM_RouteDevice::GetInstance();
 
         case kObjectID_Device_Null:
             return BGM_NullDevice::GetInstance();

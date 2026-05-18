@@ -70,6 +70,22 @@ static AudioObjectID ResolveInputStreamObjectID(AudioObjectID inRequestedStreamO
     return kAudioObjectUnknown;
 }
 
+static bool InputDeviceSupportsRunningSomewhereOtherThanBGMApp(BGMAudioDevice inInputDevice)
+{
+    CFStringRef uid = inInputDevice.CopyDeviceUID();
+    if(uid == nullptr)
+    {
+        return false;
+    }
+
+    bool supportsProperty =
+            CFEqual(uid, CFSTR(kBGMDeviceUID)) ||
+            CFEqual(uid, CFSTR(kBGMDeviceUID_UISounds));
+    CFRelease(uid);
+
+    return supportsProperty;
+}
+
 #pragma mark Construction/Destruction
 
 BGMPlayThrough::BGMPlayThrough(BGMAudioDevice inInputDevice, BGMAudioDevice inOutputDevice)
@@ -192,9 +208,12 @@ void    BGMPlayThrough::Activate()
         
         if(isBGMDevice)
         {
-            mInputDevice.AddPropertyListener(kBGMRunningSomewhereOtherThanBGMAppAddress,
-                                             &BGMPlayThrough::BGMDeviceListenerProc,
-                                             this);
+            if(InputDeviceSupportsRunningSomewhereOtherThanBGMApp(mInputDevice))
+            {
+                mInputDevice.AddPropertyListener(kBGMRunningSomewhereOtherThanBGMAppAddress,
+                                                 &BGMPlayThrough::BGMDeviceListenerProc,
+                                                 this);
+            }
         }
         else
         {
@@ -222,6 +241,9 @@ void    BGMPlayThrough::Deactivate()
         // Unregister notification listeners.
         if(inputDeviceIsBGMDevice)
         {
+            bool inputDeviceSupportsRunningSomewhereProperty =
+                    InputDeviceSupportsRunningSomewhereOtherThanBGMApp(mInputDevice);
+
             // There's not much we can do if these calls throw. The docs for AudioObjectRemovePropertyListener
             // just say that means it failed.
             BGMLogAndSwallowExceptions("BGMPlayThrough::Deactivate", [&] {
@@ -236,11 +258,14 @@ void    BGMPlayThrough::Deactivate()
                                                     this);
             });
             
-            BGMLogAndSwallowExceptions("BGMPlayThrough::Deactivate", [&] {
-                mInputDevice.RemovePropertyListener(kBGMRunningSomewhereOtherThanBGMAppAddress,
-                                                    &BGMPlayThrough::BGMDeviceListenerProc,
-                                                    this);
-            });
+            if(inputDeviceSupportsRunningSomewhereProperty)
+            {
+                BGMLogAndSwallowExceptions("BGMPlayThrough::Deactivate", [&] {
+                    mInputDevice.RemovePropertyListener(kBGMRunningSomewhereOtherThanBGMAppAddress,
+                                                        &BGMPlayThrough::BGMDeviceListenerProc,
+                                                        this);
+                });
+            }
         }
 
         BGMLogAndSwallowExceptions("BGMPlayThrough::Deactivate", [&] {

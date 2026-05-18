@@ -65,9 +65,8 @@ public:
      */
     bool               IsBGMDevice() const { return IsBGMDevice(false); };
     /*!
-     @return True if this device is either the main instance of BGMDevice (the device named
-             "Background Music") or the instance used for UI sounds (the device named "Background
-             Music (UI Sounds)").
+     @return True if this device is the main instance of BGMDevice, the instance used for UI sounds,
+             or the alternate route input device.
      @throws CAException If the HAL returns an error when queried.
      */
     bool               IsBGMDeviceInstance() const { return IsBGMDevice(true); };
@@ -118,4 +117,3 @@ private:
 };
 
 #endif /* BGMApp__BGMAudioDevice */
-

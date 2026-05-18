@@ -40,6 +40,9 @@ MockAudioDevice::MockAudioDevice(const std::string& inUID)
     if(mUID == kBGMDeviceUID)
     {
         mInputStreams.push_back(kObjectID_Stream_Input);
+    }
+    else if(mUID == kBGMDeviceUID_AlternateRoute)
+    {
         mInputStreams.push_back(kObjectID_Stream_Input_AlternateRoute);
     }
     else

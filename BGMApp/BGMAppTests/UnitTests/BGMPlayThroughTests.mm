@@ -60,6 +60,7 @@
     // Set up the mocks.
     mockInputDevice = MockAudioObjects::CreateMockDevice(kBGMDeviceUID);
     MockAudioObjects::CreateMockDevice(kBGMDeviceUID_UISounds);
+    MockAudioObjects::CreateMockDevice(kBGMDeviceUID_AlternateRoute);
     mockOutputDevice = MockAudioObjects::CreateMockDevice("Mock Output Device");
 
     inputDevice = BGMAudioDevice(mockInputDevice->GetObjectID());
@@ -163,6 +164,23 @@
                    [manager outputDeviceIDForRoute:kBGMOutputRoute_Default]);
     XCTAssertEqual(mockOutputDeviceC->GetObjectID(),
                    [manager outputDeviceIDForRoute:kBGMOutputRoute_Alternate]);
+}
+
+- (void) testRoutePlayThroughManagerUsesSeparateAlternateRouteInputDevice {
+    std::shared_ptr<MockAudioDevice> mockRouteInputDevice =
+            MockAudioObjects::GetAudioDevice(kBGMDeviceUID_AlternateRoute);
+
+    BGMBackgroundMusicDevice bgmDevice;
+    BGMRoutePlayThroughManager* manager = [BGMRoutePlayThroughManager new];
+    [manager setBGMDevice:&bgmDevice];
+
+    NSError* error = [manager setOutputDevice:mockOutputDevice->GetObjectID()
+                                     forRoute:kBGMOutputRoute_Alternate];
+    XCTAssertNil(error);
+
+    XCTAssertTrue(mockInputDevice->mLastSetInputStreamUsage.empty());
+    std::vector<bool> expectedUsage { true };
+    XCTAssertEqual(expectedUsage, mockRouteInputDevice->mLastSetInputStreamUsage);
 }
 
 @end

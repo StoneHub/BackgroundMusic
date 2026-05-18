@@ -56,6 +56,7 @@ class BGM_Device
 :
 	public BGM_AbstractDevice
 {
+    friend class BGM_RouteDevice;
 
 #pragma mark Construction/Destruction
     

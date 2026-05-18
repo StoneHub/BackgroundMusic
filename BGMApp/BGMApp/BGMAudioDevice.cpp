@@ -348,7 +348,9 @@ bool    BGMAudioDevice::IsBGMDevice(bool inIncludeUISoundsInstance) const
 
         isBGMDevice =
             CFEqual(uid, CFSTR(kBGMDeviceUID)) ||
-                    (inIncludeUISoundsInstance && CFEqual(uid, CFSTR(kBGMDeviceUID_UISounds)));
+                    (inIncludeUISoundsInstance &&
+                     (CFEqual(uid, CFSTR(kBGMDeviceUID_UISounds)) ||
+                      CFEqual(uid, CFSTR(kBGMDeviceUID_AlternateRoute))));
 
         CFRelease(uid);
     }

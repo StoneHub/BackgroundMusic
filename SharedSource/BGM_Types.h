@@ -49,6 +49,9 @@ static const char* const kBGMContributorsURL = "https://github.com/kyleneideck/B
 #define kBGMDeviceModelUID           "BGMDeviceModelUID"
 #define kBGMDeviceUID_UISounds       "BGMDevice_UISounds"
 #define kBGMDeviceModelUID_UISounds  "BGMDeviceModelUID_UISounds"
+#define kBGMDeviceUID_AlternateRoute "BGMDevice_AlternateRoute"
+#define kBGMDeviceModelUID_AlternateRoute \
+                                      "BGMDeviceModelUID_AlternateRoute"
 #define kBGMNullDeviceUID            "BGMNullDevice"
 #define kBGMNullDeviceModelUID       "BGMNullDeviceModelUID"
 
@@ -74,7 +77,9 @@ enum
     kObjectID_Stream_Input_UI_Sounds            = 10,  // Belongs to kObjectID_Device_UI_Sounds
     kObjectID_Stream_Output_UI_Sounds           = 11,  // Belongs to kObjectID_Device_UI_Sounds
     kObjectID_Volume_Output_Master_UI_Sounds    = 12,  // Belongs to kObjectID_Device_UI_Sounds
-    kObjectID_Stream_Input_AlternateRoute       = 13,  // Belongs to kObjectID_Device
+    // Alternate route input device
+    kObjectID_Device_AlternateRoute             = 13,  // Belongs to kObjectID_PlugIn
+    kObjectID_Stream_Input_AlternateRoute       = 14,  // Belongs to kObjectID_Device_AlternateRoute
 };
 
 // AudioObjectPropertyElement docs: "Elements are numbered sequentially where 0 represents the

@@ -703,6 +703,56 @@ static NSString* const kMoreAppsMenuTitle          = @"More Apps";
     }
 }
 
+- (NSMenu*) outputRouteMenuForTracking {
+    NSMenu* routeMenu = [[NSMenu alloc] initWithTitle:@""];
+    NSInteger selectedIndex = self.indexOfSelectedItem;
+
+    for (NSInteger i = 0; i < self.numberOfItems; i++) {
+        NSMenuItem* sourceItem = [self itemAtIndex:i];
+        NSMenuItem* routeItem = [[NSMenuItem alloc] initWithTitle:sourceItem.title
+                                                           action:@selector(outputRouteMenuItemSelected:)
+                                                    keyEquivalent:@""];
+        routeItem.target = self;
+        routeItem.tag = sourceItem.tag;
+        routeItem.representedObject = sourceItem.representedObject;
+        routeItem.state = (i == selectedIndex) ? NSControlStateValueOn : NSControlStateValueOff;
+        [routeMenu addItem:routeItem];
+    }
+
+    return routeMenu;
+}
+
+- (void) mouseDown:(NSEvent*)event {
+    // NSPopUpButton does not reliably open while the status item menu is already tracking.
+    // Close the parent menu and open a detached menu at this control's screen position instead.
+    NSMenu* routeMenu = [self outputRouteMenuForTracking];
+    NSPoint menuOrigin = [self.window convertPointToScreen:[self convertPoint:NSMakePoint(0, NSMaxY(self.bounds))
+                                                                        toView:nil]];
+    NSInteger selectedIndex = self.indexOfSelectedItem;
+    NSMenuItem* selectedItem = selectedIndex >= 0 ? [routeMenu itemAtIndex:selectedIndex] : nil;
+
+    [self.enclosingMenuItem.menu cancelTrackingWithoutAnimation];
+
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [routeMenu popUpMenuPositioningItem:selectedItem atLocation:menuOrigin inView:nil];
+    });
+
+    #pragma unused(event)
+}
+
+- (void) outputRouteMenuItemSelected:(NSMenuItem*)menuItem {
+    NSInteger index = [self.menu indexOfItemWithRepresentedObject:menuItem.representedObject];
+    if (index < 0 && menuItem.tag == kAudioObjectUnknown) {
+        index = [self.menu indexOfItemWithTag:kAudioObjectUnknown];
+    }
+
+    if (index >= 0) {
+        [self selectItemAtIndex:index];
+    }
+
+    [self outputRouteChanged:self];
+}
+
 - (void) outputRouteChanged:(id)sender {
 #pragma unused(sender)
 
